@@ -364,6 +364,44 @@ def main() -> None:
         rolling.append(row)
     rolling = pd.DataFrame(rolling); rolling.to_csv(OUT / "temporal_validation.csv", index=False)
 
+    # Geographic validation: hold out one US region entirely, train on the other three (2015-2021), test on it in 2022.
+    # No hospital from the tested region is ever seen, so this is the closest this survey allows to external validation.
+    region_all, region_lab = pd.to_numeric(allv.REGION).to_numpy(), pd.to_numeric(lab.REGION).to_numpy()
+    regions = []
+    for code, label in {1: "Northeast", 2: "Midwest", 3: "South", 4: "West"}.items():
+        tr, te = dev & (region_lab != code), ~dev & (region_lab == code)
+        p = fit_predict(X[tr], y0[tr], X[te])
+        row = {"held-out region": label, "2022 visits": int((te_all & (region_all == code)).sum()),
+               "weighted_kappa": md.decision_metrics(y0[te], p.argmax(1))["weighted_kappa"]}
+        tr, te = dev_all & (region_all != code), te_all & (region_all == code)
+        for o in ["critical", "admitted"]:
+            t = out_all[o].to_numpy()
+            r = md.build(name, osel[o]).fit(X_all[tr], t[tr]).predict_proba(X_all[te])[:, 1]
+            row[f"{o} events"] = int(t[te].sum())
+            row[f"{o} AUC"] = float(roc_auc_score(t[te], r))
+            row[f"{o} AUC, model trained on all regions"] = float(roc_auc_score(t[te], osaved[f"test__{o}"][(region_all == code)[te_all]]))
+            row[f"{o} observed/expected"] = float(t[te].mean() / r.mean())
+        regions.append(row)
+    regions = pd.DataFrame(regions); regions.to_csv(OUT / "region_validation.csv", index=False)
+
+    # National estimates: the same 2022 results weighted to the US and with intervals that follow the survey design
+    design = lambda d: (pd.to_numeric(d.CSTRATM).to_numpy(), pd.to_numeric(d.CPSUM).to_numpy(), pd.to_numeric(d.PATWT).to_numpy())
+    te_visits = allv[te_all]
+    wauc = lambda y, s, w: roc_auc_score(y, s, sample_weight=w)
+    national_rows = []
+    for label, frame, fn, arrays in [
+        ("Critical-outcome AUC, outcome model (all visits)", te_visits, wauc, (out_all.critical.to_numpy()[te_all], osaved["test__critical"])),
+        ("Admission AUC, outcome model (all visits)", te_visits, wauc, (out_all.admitted.to_numpy()[te_all], osaved["test__admitted"])),
+        ("Critical-outcome AUC, nurse triage level", lab_te, wauc, (crit.astype(int), -nurse_te)),
+        ("Critical-outcome AUC, outcome model + nurse level", lab_te, wauc, (crit.astype(int), risk_nurse["critical"])),
+        ("Weighted kappa, most likely level", lab_te, lambda y, p, w: md.decision_metrics(y, p, w)["weighted_kappa"], (y_te, base)),
+        ("Under-triage, cost-sensitive level", lab_te, lambda y, p, w: md.decision_metrics(y, p, w)["undertriage"], (y_te, decide(p_te))),
+        ("Critical outcome, share of all visits", te_visits, lambda y, w: np.average(y, weights=w), (out_all.critical.to_numpy()[te_all],)),
+    ]:
+        e, lo, hi = md.survey_bootstrap(fn, *design(frame), *arrays)
+        national_rows.append({"measure": label, "sample estimate": float(fn(*arrays, np.ones(len(frame)))), "national estimate (95% CI)": with_ci(e, lo, hi)})
+    national_design = pd.DataFrame(national_rows); national_design.to_csv(OUT / "national_estimates.csv", index=False)
+
     # What drives the predictions: mean absolute SHAP value per input (one-hot columns summed back to their feature)
     sample =X_all[te_all].sample(3000, random_state=md.SEED)
     shares = {}
@@ -398,6 +436,8 @@ def main() -> None:
               "Random folds vs hospital folds (development set):", "", table(fold_cmp), "",
               "Effect of pooling more years (tested on 2022):", "", table(pool), "",
               "Temporal validation (trained on every year before the test year):", "", table(rolling), "",
+              "Geographic validation (one US region held out of training entirely, tested on that region in 2022):", "", table(regions), "",
+              "National estimates for 2022 (survey weights; intervals resample sampling units within strata):", "", table(national_design), "",
               "Share of total attribution by input, mean absolute SHAP value on 3,000 visits from 2022 (top 15 for critical outcome):", "",
               table(attribution.head(15)), "",
               "Class-conditional conformal sets, thresholds from development out-of-fold probabilities, tested on 2022:", "", table(conf), ""]

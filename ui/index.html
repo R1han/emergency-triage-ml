@@ -117,6 +117,13 @@
   .stepper li.now i { background: var(--accent); color: var(--on-accent); }
   .foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
   .error { color: var(--l1); font-size: 13px; }
+  .review { display: grid; border: 1px solid var(--line); border-radius: 8px; }
+  .review > div { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .review > div:last-child { border-bottom: 0; }
+  .review b { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .wide { grid-column: 1 / -1; }
+  .alert-on { border-color: color-mix(in srgb, var(--l1) 40%, var(--line)); background: color-mix(in srgb, var(--l1) 5%, var(--surface)); }
+  .alert-on h2 { color: var(--l1); }
 
   /* result */
   .result-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
@@ -247,6 +254,14 @@
           </div>
         </div>
 
+        <div class="stack" data-step="4" hidden>
+          <h2>Review</h2>
+          <div class="review" id="review"></div>
+          <div class="field"><span>Nurse's triage level (optional)</span>
+            <div class="seg" data-for="nurse" data-options='[["","Not assigned yet"],["1","Level 1"],["2","Level 2"],["3","Level 3"],["4","Level 4"],["5","Level 5"]]'></div><input type="hidden" id="nurse" value="">
+            <p class="small muted">Add it to check the second-look alert, which applies to patients the nurse places at Level 3-5.</p></div>
+        </div>
+
         <div class="foot" id="foot">
           <button type="button" class="btn" id="back">Back</button>
           <button type="button" class="btn primary" id="next">Continue</button>
@@ -276,10 +291,10 @@
   const add = (parent, ...kids) => { parent.append(...kids); return parent; };
   const pct = (p, digits) => (100 * p).toFixed(digits === undefined ? (p < 0.1 ? 1 : 0) : digits) + "%";
   const ci = (s) => (String(s).match(/-?\d+\.?\d*/g) || []).map(Number);          // "0.838 (0.816 to 0.862)" -> [0.838, 0.816, 0.862]
-  const STEPS = ["Patient", "Vital signs", "Reason for visit", "History"];
+  const STEPS = ["Patient", "Vital signs", "Reason for visit", "History", "Review"];
   const COMMON = [/^Chest pain/, /^Shortness of breath/, /^Stomach and abdominal pain/, /^Fever/, /^Headache/, /^Back symptoms/, /^Cough/];
   const SAMPLES = {
-    chest: { age: 68, sex: 2, arrems: 1, transfer: 2, temp: 37.1, pulse: 118, resp: 24, sbp: 92, dbp: 58, spo2: 91, pain: 8, rfv1: /^Chest pain/, rfv2: /^Shortness of breath/, history: ["HTN", "CAD", "DIABTYP2"] },
+    chest: { nurse: 3, age: 68, sex: 2, arrems: 1, transfer: 2, temp: 37.1, pulse: 118, resp: 24, sbp: 92, dbp: 58, spo2: 91, pain: 8, rfv1: /^Chest pain/, rfv2: /^Shortness of breath/, history: ["HTN", "CAD", "DIABTYP2"] },
     child: { age: 2, sex: 1, arrems: 2, temp: 39.4, pulse: 150, resp: 34, spo2: 97, pain: -8, rfv1: /^Fever/, history: [] },
     ankle: { age: 27, sex: 2, arrems: 2, temp: 36.8, pulse: 78, resp: 16, sbp: 124, dbp: 78, spo2: 99, pain: 6, rfv1: /^Ankle symptoms/, history: [] },
     clear: {},
@@ -442,33 +457,39 @@
     setReason("rfv2", reasonCode(s.rfv2));
     $("histState").value = s.history === undefined ? "2" : s.history.length ? "0" : "1";
     for (const c of Object.keys(bundle.meta.history)) $("h_" + c).checked = (s.history || []).includes(c);
-    $("seen72").value = "2"; $("episode").value = "1"; $("residence").value = "1";
+    $("seen72").value = "2"; $("episode").value = "1"; $("residence").value = "1"; $("nurse").value = String(s.nurse || "");
     sync();
   }
-  /* Form -> one raw NHAMCS-coded visit, so the same decoding rules as the training data apply. */
-  function readForm() {
-    const value = (id) => ($(id).value === "" ? -9 : Number($(id).value));
-    const age = value("age"), ambulance = value("arrems"), temp = value("temp");
-    const reason = (id) => ($(id).value === "" ? -9 : Number($(id).value) * 10);
-    const history = { NOCHRON: value("histState") };
-    for (const c of Object.keys(bundle.meta.history)) history[c] = history.NOCHRON === 0 && $("h_" + c).checked ? 1 : 0;
-    return {
-      ...history,
-      AGE: age === -9 ? null : Math.min(age, 94),                    // NHAMCS top-codes age
-      AGEDAYS: age === 0 ? value("infant") : -7,
-      SEX: value("sex"), ARRTIME: value("hour") * 100, VDAYR: value("day"),
-      ARREMS: ambulance, AMBTRANSFER: ambulance === 1 ? value("transfer") : -7,
-      RESIDNCE: value("residence"), SEEN72: value("seen72"), EPISODE: value("episode"),
-      TEMPF: temp === -9 ? -9 : Math.round((temp * 9 / 5 + 32) * 10), // stored as Fahrenheit x 10
-      PULSE: $("doppler").checked ? 998 : value("pulse"), RESPR: value("resp"), BPSYS: value("sbp"), BPDIAS: value("dbp"),
-      POPCT: value("spo2"), PAINSCALE: value("pain"),
-      RFV1: reason("rfv1"), RFV2: reason("rfv2"), RFV3: -9, RFV4: -9, RFV5: -9,
-    };
+  /* The wizard's answers as plain values; Triage.toRaw turns them into a model input (tested in tests/ui_wizard.js). */
+  function answers() {
+    const a = { doppler: $("doppler").checked, conditions: Object.keys(bundle.meta.history).filter((c) => $("h_" + c).checked) };
+    for (const id of ["age", "infant", "sex", "arrems", "transfer", "temp", "pulse", "resp", "sbp", "dbp", "spo2", "pain", "rfv1", "rfv2",
+                      "histState", "seen72", "episode", "residence", "day", "hour", "nurse"]) a[id] = $(id).value;
+    return a;
+  }
+  function renderReview() {
+    const a = answers(), pick = (id) => $(id).selectedOptions[0].textContent;
+    const vitals = [[a.temp, "Temp ", " °C"], [a.pulse, "HR ", ""], [a.resp, "RR ", ""], [a.sbp && a.dbp ? `${a.sbp}/${a.dbp}` : a.sbp || a.dbp, "BP ", ""], [a.spo2, "SpO2 ", "%"]]
+      .filter(([v]) => v !== "").map(([v, before, after]) => before + v + after);
+    if (a.doppler) vitals.push("pulse by Doppler");
+    vitals.push(a.pain === "-9" ? "pain not recorded" : a.pain === "-8" ? "unable to rate pain" : "pain " + a.pain);
+    const rows = [
+      ["Patient", `${a.age} years, ${a.sex === "1" ? "female" : "male"}, ${a.arrems === "1" ? "arrived by ambulance" : a.arrems === "2" ? "did not arrive by ambulance" : "arrival mode unknown"}`],
+      ["Vital signs", vitals.join(" · ")],
+      ["Reason for visit", [a.rfv1, a.rfv2].filter(Boolean).map((c) => bundle.rfv[c]).join(" · ") || "Not recorded"],
+      ["History", `${a.histState === "2" ? "Conditions not recorded" : a.histState === "1" || !a.conditions.length ? "No listed conditions" : a.conditions.map((c) => bundle.meta.history[c]).join(", ")} · ${pick("residence")} · ${pick("day")} ${pick("hour")}`],
+    ];
+    $("review").replaceChildren(...rows.map(([title, text], i) => {
+      const edit = el("button", "btn quiet", "Edit");
+      edit.type = "button";
+      edit.addEventListener("click", () => go(i));
+      return add(el("div"), el("b", null, title), el("span", null, text), edit);
+    }));
   }
 
   // ---------------------------------------------------------------- Assess: wizard and result
   function go(to) {
-    if (to > 0 && $("age").value === "") { to = 0; $("ageError").hidden = false; }
+    if (to > 0 && Triage.blockingStep(answers()) === 0) { to = 0; $("ageError").hidden = false; }
     step = to;
     const done = step === STEPS.length;
     $("intake").hidden = done;
@@ -482,11 +503,12 @@
     }));
     $("back").style.visibility = step === 0 ? "hidden" : "visible";
     $("next").textContent = step === STEPS.length - 1 ? "See result" : "Continue";
+    if (step === STEPS.length - 1) renderReview();
     if (done) showResult();
     window.scrollTo(0, 0);
   }
   function showResult() {
-    const r = Triage.predict(bundle, readForm()), names = bundle.meta.level_names, out = $("result");
+    const r = Triage.predict(bundle, Triage.toRaw(answers())), names = bundle.meta.level_names, out = $("result");
     const age = $("age").value, reason = $("rfv1").value ? bundle.rfv[$("rfv1").value] : "reason not recorded";
 
     const left = card();
@@ -520,7 +542,24 @@
                               [f.DANGER_SPO2 === 1, "Oxygen saturation below 92%"], [f.SHOCK_INDEX > 1, "Shock index above 1"],
                               [f.PULSE_DOPPLER === 1, "Pulse by Doppler only"]]) if (on) flags.append(el("span", "chip up", text));
     if (flags.children.length) right.append(add(el("div", "stack"), el("h3", null, "Danger-zone signs"), flags));
-    out.replaceChildren(left, right);
+    out.replaceChildren(alertCard(r.alert), left, right);
+  }
+  /* Second-look alert for this patient: needs the nurse's level, and only applies to Level 3-5. */
+  function alertCard(alert) {
+    const box = card("Second-look alert");
+    box.classList.add("wide");
+    if (!alert) { box.append(el("p", "muted", "Add the nurse's triage level on the Review step to check whether this patient would be flagged for a second look.")); return box; }
+    if (!alert.applies) { box.append(el("p", "muted", `The nurse placed this patient at Level ${alert.nurse}, which is already urgent. The alert only applies to Level 3-5.`)); return box; }
+    const settings = bundle.results.alerts.map((row, i) => ({ rate: bundle.meta.alert_cutoffs[i].rate, per100: Math.round(ci(row["alerts per 100 Level 3-5 patients"])[0]) }));
+    const standard = alert.fired.includes(settings[1].rate);
+    if (standard) box.classList.add("alert-on");
+    box.firstChild.textContent = standard ? "Second-look alert: flag this patient" : "Second-look alert: not flagged";
+    box.append(el("p", null, `Given the nurse's Level ${alert.nurse}, the critical-outcome risk is ${pct(alert.risk)}. ` +
+      (standard ? `That is above the standard cut-off, which flags about ${settings[1].per100} in 100 Level 3-5 patients.`
+                : `That is below the standard cut-off, which flags about ${settings[1].per100} in 100 Level 3-5 patients.`)));
+    box.append(add(el("div", "chips"), el("span", "muted", "By alert setting:"),
+      ...settings.map((s) => el("span", "chip " + (alert.fired.includes(s.rate) ? "up" : ""), `About ${s.per100} in 100: ${alert.fired.includes(s.rate) ? "flagged" : "not flagged"}`))));
+    return box;
   }
 
   // ---------------------------------------------------------------- Performance

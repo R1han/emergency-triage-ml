@@ -54,7 +54,37 @@
     x.RFV2_3D = rfv3d(raw.RFV2);
     x.RFV1_MODULE = x.RFV1_3D === "blank" ? "blank" : x.RFV1_3D[0];
     x.N_REASONS = ["RFV1", "RFV2", "RFV3", "RFV4", "RFV5"].filter((c) => num(raw[c]) > 0).length;
+    x.NURSE_LEVEL = between(num(raw.NURSE_LEVEL), 1, 5) ? num(raw.NURSE_LEVEL) : NaN;   // only the alert model reads this
     return x;
+  }
+
+  /* The wizard's answers -> one raw NHAMCS-coded visit, so the same decoding rules as the training data apply.
+     Answers are plain values: "" or null means not given. */
+  function toRaw(a) {
+    const value = (v) => (v === "" || v === null || v === undefined ? BLANK : Number(v));
+    const age = value(a.age), ambulance = value(a.arrems), temp = value(a.temp), history = value(a.histState);
+    const reason = (v) => (value(v) === BLANK ? BLANK : Number(v) * 10);
+    const raw = {
+      AGE: age === BLANK ? null : Math.min(age, 94),                 // NHAMCS top-codes age
+      AGEDAYS: age === 0 ? value(a.infant) : -7,
+      SEX: value(a.sex), ARRTIME: value(a.hour) === BLANK ? BLANK : value(a.hour) * 100, VDAYR: value(a.day),
+      ARREMS: ambulance, AMBTRANSFER: ambulance === 1 ? value(a.transfer) : -7,   // only asked for ambulance arrivals
+      RESIDNCE: value(a.residence), SEEN72: value(a.seen72), EPISODE: value(a.episode),
+      TEMPF: temp === BLANK ? BLANK : Math.round((temp * 9 / 5 + 32) * 10),       // entered in Celsius, stored as Fahrenheit x 10
+      PULSE: a.doppler ? 998 : value(a.pulse), RESPR: value(a.resp), BPSYS: value(a.sbp), BPDIAS: value(a.dbp),
+      POPCT: value(a.spo2), PAINSCALE: value(a.pain),
+      RFV1: reason(a.rfv1), RFV2: reason(a.rfv2), RFV3: BLANK, RFV4: BLANK, RFV5: BLANK,
+      NOCHRON: history,                                              // 2 not recorded, 1 none, 0 has conditions
+      NURSE_LEVEL: value(a.nurse) >= 1 ? value(a.nurse) : null,
+    };
+    for (const c of HISTORY) raw[c] = history === 0 && (a.conditions || []).includes(c) ? 1 : 0;
+    return raw;
+  }
+
+  /* Which wizard step still blocks the result: 0 when the age is missing or impossible, otherwise -1. */
+  function blockingStep(a) {
+    const age = a.age === "" || a.age === null || a.age === undefined ? NaN : Number(a.age);
+    return age >= 0 && age <= 120 ? -1 : 0;
   }
 
   /* Features -> the numeric row the trees read: median fill + missing flags, then one-hot. */
@@ -69,11 +99,19 @@
     return row.map(Math.fround);                                        // XGBoost compares 32-bit floats
   }
 
+  /* One step down a tree. One-hot columns (index >= n_stored) were sparse in training: a 0 there is an empty
+     cell, which XGBoost treats as missing and sends down the node's default branch d[node]. */
+  function nextNode(model, node, row) {
+    const col = model.f[node];
+    if (col >= model.n_stored && row[col] === 0) return model.l[node] + model.d[node];
+    return model.l[node] + (row[col] < Math.fround(model.t[node]) ? 0 : 1);
+  }
+
   function margins(model, row) {
     const out = model.intercept.slice();
     for (let i = 0; i < model.roots.length; i++) {
       let node = model.roots[i];
-      while (model.f[node] >= 0) node = model.l[node] + (row[model.f[node]] < Math.fround(model.t[node]) ? 0 : 1);
+      while (model.f[node] >= 0) node = nextNode(model, node, row);
       out[i % model.n_out] += model.t[node];
     }
     return out;
@@ -112,7 +150,7 @@
       let node = root;
       base += model.v[node];
       while (model.f[node] >= 0) {
-        const next = model.l[node] + (row[model.f[node]] < Math.fround(model.t[node]) ? 0 : 1);
+        const next = nextNode(model, node, row);
         const name = owner[model.f[node]];
         contrib[name] = (contrib[name] || 0) + model.v[next] - model.v[node];
         node = next;
@@ -126,7 +164,15 @@
     const rows = { triage: transform(features, m.triage.prep), critical: transform(features, m.critical.prep), admitted: transform(features, m.admitted.prep) };
     const proba = softmax(margins(m.triage, rows.triage));
     const risk = (key) => 1 / (1 + Math.exp(-margins(m[key], rows[key])[0]));
+    // Second-look alert: only once the nurse has assigned a level, and only meaningful for Level 3-5
+    let alert = null;
+    if (!Number.isNaN(features.NURSE_LEVEL)) {
+      const withNurse = 1 / (1 + Math.exp(-margins(m.critical_nurse, transform(features, m.critical_nurse.prep))[0]));
+      alert = { nurse: features.NURSE_LEVEL, applies: features.NURSE_LEVEL >= 3, risk: withNurse,
+                fired: bundle.meta.alert_cutoffs.filter((c) => withNurse >= c.cutoff).map((c) => c.rate) };
+    }
     return {
+      alert,
       features, proba,
       mostLikely: proba.indexOf(Math.max(...proba)) + 1,
       level: costSensitiveLevel(proba, bundle.meta.under_weight),
@@ -136,7 +182,7 @@
     };
   }
 
-  const api = { buildFeatures, transform, predict, costSensitiveLevel };
+  const api = { buildFeatures, transform, predict, costSensitiveLevel, toRaw, blockingStep };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Triage = api;
 })(typeof self !== "undefined" ? self : this);

@@ -30,7 +30,7 @@ def export_trees(model, with_means: bool = False) -> dict:
     the other child is always l[i] + 1. With `with_means`, v[i] = average leaf value of the
     training visits that pass through node i, which the UI uses to say which inputs moved a risk."""
     nodes = model.get_booster().trees_to_dataframe()
-    f, t, left, roots, mean = [], [], [], [], []
+    f, t, left, default, roots, mean = [], [], [], [], [], []
     for tree_id, g in nodes.groupby("Tree", sort=True):
         by_id = g.set_index("ID").to_dict("index")
         order = [f"{tree_id}-0"]
@@ -42,9 +42,10 @@ def export_trees(model, with_means: bool = False) -> dict:
         for node_id in order:
             node = by_id[node_id]
             if node["Feature"] == "Leaf":
-                f.append(-1); t.append(float(f"{node['Gain']:.6g}")); left.append(0)
+                f.append(-1); t.append(float(f"{node['Gain']:.6g}")); left.append(0); default.append(0)
             else:
                 f.append(int(node["Feature"][1:])); t.append(float(str(np.float32(node["Split"])))); left.append(position[node["Yes"]])
+                default.append(0 if node["Missing"] == node["Yes"] else 1)
         if with_means:
             value = {}
             for node_id in reversed(order):                      # children come after parents, so walk backwards
@@ -55,25 +56,36 @@ def export_trees(model, with_means: bool = False) -> dict:
                     yes, no = by_id[node["Yes"]], by_id[node["No"]]
                     value[node_id] = (yes["Cover"] * value[node["Yes"]] + no["Cover"] * value[node["No"]]) / (yes["Cover"] + no["Cover"])
             mean += [float(f"{value[node_id]:.5g}") for node_id in order]
-    return {"roots": roots, "f": f, "t": t, "l": left, **({"v": mean} if with_means else {})}
+    return {"roots": roots, "f": f, "t": t, "l": left, "d": default, **({"v": mean} if with_means else {})}
 
 
-def tree_margins(trees: dict, row: np.ndarray, n_out: int) -> np.ndarray:
+def next_node(trees: dict, node: int, row: np.ndarray, n_stored: int) -> int:
+    """One step down a tree. One-hot columns (index >= n_stored) are sparse in training: a 0 there is an
+    empty cell, which XGBoost treats as missing and sends down the node's default branch d[node]."""
+    col = trees["f"][node]
+    if col >= n_stored and row[col] == 0:
+        return trees["l"][node] + trees["d"][node]
+    return trees["l"][node] + (0 if np.float32(row[col]) < np.float32(trees["t"][node]) else 1)
+
+
+def tree_margins(trees: dict, row: np.ndarray, n_out: int, n_stored: int) -> np.ndarray:
     """Sum of leaf values per output for one preprocessed row (same walk as ui/triage.js)."""
     out = np.zeros(n_out)
     for i, node in enumerate(trees["roots"]):
         while trees["f"][node] >= 0:
-            node = trees["l"][node] + (0 if np.float32(row[trees["f"][node]]) < np.float32(trees["t"][node]) else 1)
+            node = next_node(trees, node, row, n_stored)
         out[i % n_out] += trees["t"][node]
     return out
 
 
 def export_model(pipe, X_one: pd.DataFrame, n_out: int, with_means: bool = False) -> dict:
     trees = export_trees(pipe[-1], with_means)
+    prep = export_prep(pipe)
+    n_stored = len(prep["numeric"]) + len(prep["indicators"])    # the numeric block, where every cell is stored
     row = pipe[:-1].transform(X_one)
     margin = np.atleast_1d(pipe[-1].predict(row, output_margin=True)[0])
-    intercept = margin - tree_margins(trees, row[0], n_out)      # whatever constant XGBoost adds, measured not assumed
-    return {"n_out": n_out, "intercept": [float(v) for v in intercept], **trees}
+    intercept = margin - tree_margins(trees, row.toarray()[0], n_out, n_stored)   # the constant XGBoost adds, measured not assumed
+    return {"n_out": n_out, "n_stored": n_stored, "intercept": [float(v) for v in intercept], "prep": prep, **trees}
 
 
 def export_prep(pipe) -> dict:
@@ -83,7 +95,7 @@ def export_prep(pipe) -> dict:
     for name, categories, rare in zip(ft.CATEGORICAL_FEATURES, encoder.categories_, encoder.infrequent_categories_):
         rare = set() if rare is None else set(rare)
         cats.append({"name": name, "categories": [c for c in categories if c not in rare], "infrequent": bool(rare)})
-    return {"numeric": ft.NUMERIC_FEATURES, "medians": [float(v) for v in imputer.statistics_],
+    return {"numeric": list(prep.transformers_[0][2]), "medians": [float(v) for v in imputer.statistics_],
             "indicators": [int(i) for i in imputer.indicator_.features_], "categorical": cats}
 
 
@@ -130,17 +142,22 @@ def main() -> None:
     for o in outcomes.OUTCOMES:
         fitted[o] = md.build(name, osel["best_params"][o]).fit(X[dev], outcome[o].to_numpy()[dev])
         models[o] = export_model(fitted[o], one, 1, with_means=True)
+    # Second-look alert: critical-outcome risk once the nurse's level is known, with the cut-offs fixed on development data
+    m = dev & has_level
+    X_nurse = X.assign(NURSE_LEVEL=level + 1.0)
+    fitted["critical_nurse"] = md.build(name, osel["best_params"]["critical"], numeric=[*ft.NUMERIC_FEATURES, "NURSE_LEVEL"]).fit(
+        X_nurse[m], outcome["critical"].to_numpy()[m])
+    models["critical_nurse"] = export_model(fitted["critical_nurse"], X_nurse.iloc[:1], 1)
 
-    # The three pipelines see different rows, so each exports its own preprocessing
-    for key, pipe in fitted.items():
-        models[key]["prep"] = export_prep(pipe)
     risks = np.load(train.OUT / "outcome_probabilities.npz")
+    low_acuity = risks["oof_with_nurse__critical"][level[m] >= 2]             # development visits the nurse placed at Level 3-5
+    cutoffs = [{"rate": r, "cutoff": float(np.quantile(low_acuity, 1 - r))} for r in (0.05, 0.10, 0.20)]
     shown = {c for m in models.values() for cat in m["prep"]["categorical"] if cat["name"] in ("RFV1_3D", "RFV2_3D") for c in cat["categories"]}
     (UI / "model.json").write_text(json.dumps({
         "meta": {"model": name, "trained_on": "NHAMCS 2015-2021", "tested_on": "NHAMCS 2022",
                  "n_development": int(dev.sum()), "n_development_with_level": int((dev & has_level).sum()),
                  "n_test": int((~dev & has_level).sum()), "under_weight": sel["under_weight"],
-                 "level_names": ft.LEVEL_NAMES, "history": ft.HISTORY,
+                 "level_names": ft.LEVEL_NAMES, "history": ft.HISTORY, "alert_cutoffs": cutoffs,
                  "base_rates": {o: float(outcome[o][dev].mean()) for o in outcomes.OUTCOMES},
                  # risk at every percentile of development visits, to place one patient among all visits
                  "risk_percentiles": {o: [float(f"{v:.4g}") for v in np.quantile(risks[f"oof__{o}"], np.linspace(0, 1, 101))]
@@ -153,10 +170,15 @@ def main() -> None:
     raw_cols = [c for c in data.COLUMNS if c not in hidden]
     pick = visits[~dev].sample(N_PARITY, random_state=md.SEED).index
     p = triage.predict_proba(X.loc[pick])
-    cases = [{"raw": json.loads(visits.loc[i, raw_cols].to_json()), "proba": p[j].tolist(),
-              "level": int(md.cost_sensitive_predict(p[j:j + 1], sel["under_weight"])[0]) + 1,
-              **{o: float(fitted[o].predict_proba(X.loc[[i]])[0, 1]) for o in outcomes.OUTCOMES}}
-             for j, i in enumerate(pick)]
+    cases = []
+    for j, i in enumerate(pick):
+        case = {"raw": json.loads(visits.loc[i, raw_cols].to_json()), "proba": p[j].tolist(),
+                "level": int(md.cost_sensitive_predict(p[j:j + 1], sel["under_weight"])[0]) + 1,
+                **{o: float(fitted[o].predict_proba(X.loc[[i]])[0, 1]) for o in outcomes.OUTCOMES}}
+        if has_level[i]:                                           # with the nurse's level, also check the alert model
+            case["raw"]["NURSE_LEVEL"] = int(level[i]) + 1
+            case["critical_nurse"] = float(fitted["critical_nurse"].predict_proba(X_nurse.loc[[i]])[0, 1])
+        cases.append(case)
     (UI / "parity.json").write_text(json.dumps(cases, separators=(",", ":")))
     size = (UI / "model.json").stat().st_size / 1e6
     print(f"ui/model.json {size:.1f} MB | {sum(len(m['f']) for m in models.values()):,} tree nodes | "

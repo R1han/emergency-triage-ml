@@ -13,6 +13,8 @@ let worst = 0;
 for (const c of cases) {
   const got = Triage.predict(bundle, c.raw);
   const diffs = [...got.proba.map((p, i) => Math.abs(p - c.proba[i])), Math.abs(got.critical - c.critical), Math.abs(got.admitted - c.admitted)];
+  if (c.critical_nurse !== undefined) diffs.push(Math.abs(got.alert.risk - c.critical_nurse));   // alert model, given the nurse's level
+  else assert.strictEqual(got.alert, null, "no nurse level, so no alert");
   worst = Math.max(worst, ...diffs);
   assert.strictEqual(got.level, c.level, `level differs for ${JSON.stringify(c.raw)}`);
   // the "why" breakdown must add up to the risk it explains

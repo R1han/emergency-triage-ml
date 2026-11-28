@@ -9,7 +9,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import cohen_kappa_score, f1_score, log_loss
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from scipy import sparse
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
 from . import features as ft
@@ -27,15 +28,22 @@ def make_pipeline(estimator, scale: bool, numeric=None, categorical=None) -> Pip
     numeric = ft.NUMERIC_FEATURES if numeric is None else numeric
     categorical = ft.CATEGORICAL_FEATURES if categorical is None else categorical
     num_steps = [("fill", SimpleImputer(strategy="median", add_indicator=True))]
-    if scale:
-        num_steps.append(("scale", StandardScaler()))
-    # Dense output on purpose: XGBoost reads the empty cells of a sparse matrix as "missing",
-    # which would turn every real zero (age 0, pain 0) into a missing value.
+    # Linear and neural models get a dense, scaled matrix. Tree models get a sparse one, about 2.5x faster to fit.
+    # XGBoost reads the EMPTY cells of a sparse matrix as "missing", so the numeric block stores every cell,
+    # zeros included (age 0 and pain 0 stay real values). Only the one-hot block is truly sparse; there an empty
+    # cell means "not this category", which a tree handles identically whether it reads it as 0 or as missing.
+    num_steps.append(("scale", StandardScaler()) if scale else ("pack", FunctionTransformer(_all_cells_stored, feature_names_out="one-to-one")))
     prep = ColumnTransformer([
         ("num", Pipeline(num_steps), numeric),
-        ("cat", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=50, sparse_output=False), categorical),
-    ], sparse_threshold=0)
+        ("cat", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=50, sparse_output=not scale), categorical),
+    ], sparse_threshold=0 if scale else 1)
     return Pipeline([("prep", prep), ("model", estimator)])
+
+
+def _all_cells_stored(a: np.ndarray) -> sparse.csr_matrix:
+    """Dense array -> CSR matrix that stores every cell explicitly, zeros included."""
+    n, p = a.shape
+    return sparse.csr_matrix((np.asarray(a, np.float32).ravel(), np.tile(np.arange(p), n), np.arange(0, n * p + 1, p)), shape=(n, p))
 
 
 # No class weights: models are trained to give honest probabilities. Class imbalance and the
@@ -163,6 +171,27 @@ def cluster_bootstrap(fn, groups, *arrays, n: int = 1000, seed: int = SEED):
         try:
             values.append(np.asarray(fn(*(a[idx] for a in arrays)), float))
         except ValueError:                                        # e.g. a resample with one outcome class only
+            continue
+    lo, hi = np.nanpercentile(np.array(values), [2.5, 97.5], axis=0)
+    return estimate, lo, hi
+
+
+def survey_bootstrap(fn, strata, psu, weight, *arrays, n: int = 1000, seed: int = SEED):
+    """National estimate and 95% CI that respect the survey design.
+
+    NHAMCS samples areas (primary sampling units) within strata, and each visit stands for `weight` visits
+    nationally. Each replicate redraws the sampling units inside every stratum; `fn(*arrays, weight)` must
+    use the weights. Returns estimate, low, high as arrays, like cluster_bootstrap."""
+    strata, psu, weight = np.asarray(strata), np.asarray(psu), np.asarray(weight, float)
+    rng = np.random.default_rng(seed)
+    units = [[np.flatnonzero((strata == s) & (psu == u)) for u in np.unique(psu[strata == s])] for s in np.unique(strata)]
+    estimate = np.asarray(fn(*arrays, weight), float)
+    values = []
+    for _ in range(n):
+        idx = np.concatenate([members[i] for members in units for i in rng.integers(0, len(members), len(members))])
+        try:
+            values.append(np.asarray(fn(*(a[idx] for a in arrays), weight[idx]), float))
+        except ValueError:
             continue
     lo, hi = np.nanpercentile(np.array(values), [2.5, 97.5], axis=0)
     return estimate, lo, hi

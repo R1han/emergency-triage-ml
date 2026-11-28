@@ -135,6 +135,25 @@ def test_cluster_bootstrap_is_wider_than_ignoring_hospitals():
     assert lo < est < hi and (hi - lo) > 3 * (hi_i - lo_i)
 
 
+def test_survey_bootstrap_uses_weights_and_strata():
+    rng = np.random.default_rng(6)
+    strata, psu = np.repeat([1, 2], 600), np.tile(np.repeat(np.arange(6), 100), 2)
+    x = np.where(strata == 1, 0.0, 10.0) + rng.normal(scale=0.5, size=1200)
+    weight = np.where(strata == 1, 9.0, 1.0)                                     # stratum 1 stands for 90% of the country
+    mean = lambda v, w: np.average(v, weights=w)
+    est, lo, hi = md.survey_bootstrap(mean, strata, psu, weight, x, n=300)
+    assert abs(est - 1.0) < 0.1 and lo < est < hi                               # weighted, not the sample mean of 5
+    assert hi - lo < 0.5                                                         # both strata are in every replicate
+
+
+def test_tree_models_keep_real_zeros():
+    d = pd.concat([visit(AGE=a, PAINSCALE=p) for a, p in [(0, 0), (40, 5)]], ignore_index=True)
+    packed = md.build("XGBoost", {})[0].fit(ft.build_features(d)).transform(ft.build_features(d))
+    numeric = len(ft.NUMERIC_FEATURES)
+    assert packed[0].indices[:numeric].tolist() == list(range(numeric))          # every numeric cell is stored ...
+    assert packed[0, ft.NUMERIC_FEATURES.index("AGE")] == 0                      # ... so age 0 is a value, not a gap
+
+
 def test_pipeline_learns_and_handles_unseen_codes():
     rng = np.random.default_rng(4)
     rows = []
