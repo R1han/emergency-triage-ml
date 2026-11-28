@@ -1,0 +1,52 @@
+{
+  "selected_model": "XGBoost",
+  "under_weight": 2.0,
+  "best_params": {
+    "Logistic Regression": {
+      "C": 0.1
+    },
+    "Random Forest": {
+      "min_samples_leaf": 5
+    },
+    "XGBoost": {
+      "max_depth": 6,
+      "learning_rate": 0.1
+    },
+    "Neural Network (MLP)": {
+      "alpha": 0.0001
+    }
+  },
+  "n_development": 89034,
+  "n_test": 10207,
+  "features": [
+    "AGE",
+    "ARR_HOUR",
+    "TEMPF",
+    "PULSE",
+    "RESPR",
+    "BPSYS",
+    "BPDIAS",
+    "POPCT",
+    "PAINSCALE",
+    "PAIN_UNKNOWN",
+    "PULSE_DOPPLER",
+    "SHOCK_INDEX",
+    "N_VITALS_MISSING",
+    "N_REASONS",
+    "DANGER_HR",
+    "DANGER_RR",
+    "DANGER_SPO2",
+    "N_DANGER",
+    "SEX",
+    "ARREMS",
+    "AMBTRANSFER",
+    "RESIDNCE",
+    "SEEN72",
+    "EPISODE",
+    "VDAYR",
+    "RFV1_3D",
+    "RFV1_MODULE",
+    "RFV2_3D"
+  ],
+  "note": "Research prototype for decision support only; not for clinical use."
+}

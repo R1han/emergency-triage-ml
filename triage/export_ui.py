@@ -1,0 +1,144 @@
+"""Export the selected models as plain JSON so the browser UI (ui/) can run them without Python.
+
+Run:    python -m triage.export_ui     -> ui/model.json (models, preprocessing, labels, results)
+                                          ui/parity.json (2022 visits with the probabilities Python gives)
+Check:  node tests/ui_parity.js        -> the browser code must reproduce those probabilities
+
+The exported models are fitted on the development years only (2015-2021), so the 2022 test
+results in outputs/ describe exactly the models the UI runs.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+import numpy as np
+import pandas as pd
+
+from . import data, features as ft, modeling as md, train
+
+UI = data.ROOT / "ui"
+CODEBOOK = data.ROOT / "docs" / "nhamcs_2022_documentation.pdf"
+RFV_LABELS = UI / "rfv_labels.json"
+N_PARITY = 200
+
+
+def export_trees(model) -> dict:
+    """Flatten an XGBoost model into three arrays. Node i: f[i] = feature index (-1 = leaf),
+    t[i] = split threshold (leaf: its value), l[i] = index of the 'value < threshold' child;
+    the other child is always l[i] + 1."""
+    nodes = model.get_booster().trees_to_dataframe()
+    f, t, left, roots = [], [], [], []
+    for tree_id, g in nodes.groupby("Tree", sort=True):
+        by_id = g.set_index("ID").to_dict("index")
+        order = [f"{tree_id}-0"]
+        for node_id in order:                                    # breadth-first; the list grows while we walk it
+            if by_id[node_id]["Feature"] != "Leaf":
+                order += [by_id[node_id]["Yes"], by_id[node_id]["No"]]
+        position = {node_id: len(f) + i for i, node_id in enumerate(order)}
+        roots.append(len(f))
+        for node_id in order:
+            node = by_id[node_id]
+            if node["Feature"] == "Leaf":
+                f.append(-1); t.append(float(f"{node['Gain']:.6g}")); left.append(0)
+            else:
+                f.append(int(node["Feature"][1:])); t.append(float(str(np.float32(node["Split"])))); left.append(position[node["Yes"]])
+    return {"roots": roots, "f": f, "t": t, "l": left}
+
+
+def tree_margins(trees: dict, row: np.ndarray, n_out: int) -> np.ndarray:
+    """Sum of leaf values per output for one preprocessed row (same walk as ui/triage.js)."""
+    out = np.zeros(n_out)
+    for i, node in enumerate(trees["roots"]):
+        while trees["f"][node] >= 0:
+            node = trees["l"][node] + (0 if np.float32(row[trees["f"][node]]) < np.float32(trees["t"][node]) else 1)
+        out[i % n_out] += trees["t"][node]
+    return out
+
+
+def export_model(pipe, X_one: pd.DataFrame, n_out: int) -> dict:
+    trees = export_trees(pipe[-1])
+    row = pipe[:-1].transform(X_one)
+    margin = np.atleast_1d(pipe[-1].predict(row, output_margin=True)[0])
+    intercept = margin - tree_margins(trees, row[0], n_out)      # whatever constant XGBoost adds, measured not assumed
+    return {"n_out": n_out, "intercept": [float(v) for v in intercept], **trees}
+
+
+def export_prep(pipe) -> dict:
+    prep = pipe[0]
+    imputer, encoder = prep.named_transformers_["num"][0], prep.named_transformers_["cat"]
+    cats = []
+    for name, categories, rare in zip(ft.CATEGORICAL_FEATURES, encoder.categories_, encoder.infrequent_categories_):
+        rare = set() if rare is None else set(rare)
+        cats.append({"name": name, "categories": [c for c in categories if c not in rare], "infrequent": bool(rare)})
+    return {"numeric": ft.NUMERIC_FEATURES, "medians": [float(v) for v in imputer.statistics_],
+            "indicators": [int(i) for i in imputer.indicator_.features_], "categorical": cats}
+
+
+def rfv_labels(codes: set[str]) -> dict[str, str]:
+    """Reason-for-visit names from Appendix II of the NHAMCS documentation ('1545.0 Stomach and abdominal pain ...')."""
+    if RFV_LABELS.exists():
+        names = json.loads(RFV_LABELS.read_text())
+    else:
+        import pypdf
+        text = " ".join(re.sub(r"\s+", " ", p.extract_text() or "") for p in pypdf.PdfReader(CODEBOOK).pages)
+        names = {}
+        for code, name in re.findall(r"\b([1-8]\d{3})\.0 ([A-Z][A-Za-z ,/'()\-]{3,90}?)(?= Includes:| Excludes:| [1-8]\d{3}\.\d| PAGE |$)", text):
+            names.setdefault(code, re.sub(r"\s+Includes\b.*", "", name).replace(" -", "-").strip(" ,"))
+        RFV_LABELS.write_text(json.dumps(names, indent=1, sort_keys=True))
+    return {c: names[c] for c in sorted(codes) if c in names}
+
+
+def results() -> dict:
+    """The headline numbers the UI shows, read from the analysis outputs."""
+    a = train.OUT / "analysis"
+    rows = lambda name: json.loads(pd.read_csv(a / name).to_json(orient="records"))
+    return {"performance": rows("test_metrics_with_ci.csv"), "outcomes": rows("outcome_auc.csv"),
+            "outcome_undertriage": rows("outcome_undertriage.csv"), "fairness": rows("fairness.csv"),
+            "calibration": rows("calibration.csv"), "cohort": rows("cohort_by_year.csv")}
+
+
+def main() -> None:
+    UI.mkdir(exist_ok=True)
+    sel = json.loads((train.OUT / "selection.json").read_text())
+    name, params = sel["selected_model"], sel["best_params"][sel["selected_model"]]
+    if name != "XGBoost":
+        raise SystemExit(f"The UI export handles tree models only; selected model is {name}.")
+    lab, X, y0, _, dev = train.load()
+    outcome = ft.outcomes(lab)
+    one = X.iloc[:1]
+
+    triage = md.build(name, params).fit(X[dev], y0[dev])
+    models = {"triage": export_model(triage, one, md.K)}
+    fitted = {"triage": triage}
+    for o in ["critical", "admitted"]:
+        fitted[o] = md.build(name, params).fit(X[dev], outcome[o].to_numpy()[dev])
+        models[o] = export_model(fitted[o], one, 1)
+        assert export_prep(fitted[o]) == export_prep(triage)     # same data -> same preprocessing; exported once
+
+    prep = export_prep(triage)
+    shown = {c for cat in prep["categorical"] if cat["name"] in ("RFV1_3D", "RFV2_3D") for c in cat["categories"]}
+    (UI / "model.json").write_text(json.dumps({
+        "meta": {"model": name, "params": params, "trained_on": "NHAMCS 2015-2021", "tested_on": "NHAMCS 2022",
+                 "n_development": int(dev.sum()), "n_test": int((~dev).sum()), "under_weight": sel["under_weight"],
+                 "level_names": ft.LEVEL_NAMES,
+                 "base_rates": {o: float(outcome[o][dev].mean()) for o in ["critical", "admitted"]}},
+        "prep": prep, "models": models, "rfv": rfv_labels(shown), "results": results()}, separators=(",", ":")))
+
+    # Parity fixtures: raw 2022 visits and what Python predicts for them
+    raw_cols = [c for c in data.COLUMNS if c not in ("IMMEDR", "ADMIT", "DIEDED", "DOA", "HDSTAT", "ADMITHOS", "OBSHOS", "TRANOTH",
+                                                     "RACERETH", "PAYTYPER", "HOSPCODE", "PATWT", "CSTRATM", "CPSUM")]
+    pick = lab[~dev].sample(N_PARITY, random_state=md.SEED).index
+    p = triage.predict_proba(X.loc[pick])
+    cases = [{"raw": json.loads(lab.loc[i, raw_cols].to_json()), "proba": p[j].tolist(),
+              "level": int(md.cost_sensitive_predict(p[j:j + 1], sel["under_weight"])[0]) + 1,
+              **{o: float(fitted[o].predict_proba(X.loc[[i]])[0, 1]) for o in ["critical", "admitted"]}}
+             for j, i in enumerate(pick)]
+    (UI / "parity.json").write_text(json.dumps(cases, separators=(",", ":")))
+    size = (UI / "model.json").stat().st_size / 1e6
+    print(f"ui/model.json {size:.1f} MB | {sum(len(m['f']) for m in models.values()):,} tree nodes | "
+          f"{len(rfv_labels(shown))} of {len(shown)} reason codes named | {N_PARITY} parity cases")
+
+
+if __name__ == "__main__":
+    main()

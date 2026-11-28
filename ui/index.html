@@ -1,0 +1,342 @@
+<title>Triage Desk</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+  /* Layout: a triage desk. Intake form on the left, a result card that stays in view on the right,
+     model evidence underneath. The five level colours follow the tags used on triage boards. */
+  :root {
+    --bg: #f3f6f7; --surface: #ffffff; --ink: #14232b; --muted: #586973; --line: #d8e0e4; --accent: #0f766e;
+    --l1: #c5302a; --l2: #b55800; --l3: #876500; --l4: #24774a; --l5: #2c6cb0;
+    --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e161b; --surface: #162128; --ink: #e5edf0; --muted: #94a5ae; --line: #27353e; --accent: #45c7ba;
+      --l1: #ff6f66; --l2: #ffa24d; --l3: #edc548; --l4: #5ccb8c; --l5: #6cb0f2; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e161b; --surface: #162128; --ink: #e5edf0; --muted: #94a5ae; --line: #27353e; --accent: #45c7ba;
+    --l1: #ff6f66; --l2: #ffa24d; --l3: #edc548; --l4: #5ccb8c; --l5: #6cb0f2; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 56px;
+          padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+          display: grid; gap: 28px; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  h3 { font-size: 17px; font-weight: 600; margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: baseline; justify-content: space-between; }
+  header p { max-width: 62ch; }
+  .tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+
+  .desk { display: grid; gap: 24px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 860px) { .desk { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 20px; min-width: 0; }
+  .result { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  @media (max-width: 860px) { .result { position: static; } }
+
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; min-width: 0; }
+  legend { padding: 0; margin-bottom: 4px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+  input[type="number"], select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  .check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 14px; }
+  details summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 500; }
+  details[open] summary { margin-bottom: 12px; }
+
+  .verdict { display: grid; gap: 4px; padding: 16px; border-radius: 8px; border-left: 6px solid var(--lv);
+             background: color-mix(in srgb, var(--lv) 11%, var(--surface)); }
+  .verdict .level { font-size: 30px; font-weight: 600; line-height: 1.15; color: var(--lv); }
+  .bars { display: grid; gap: 7px; }
+  .bar { display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 13px; }
+  .track { height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
+  .fill { height: 100%; border-radius: 5px; background: var(--lv); min-width: 2px; }
+  .bar .num { text-align: right; }
+  .risks { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .risk { display: grid; gap: 2px; }
+  .risk .num { font-size: 24px; }
+  .flags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .flag { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; color: var(--l1);
+          background: color-mix(in srgb, var(--l1) 12%, var(--surface)); }
+  .note { border-top: 1px solid var(--line); padding-top: 14px; }
+
+  .evidence { display: grid; gap: 20px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+  td.num { white-space: nowrap; }
+  ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 75ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Triage Desk</h1>
+      <p class="muted">Suggests an emergency triage level and outcome risk from what is known when a patient arrives.</p>
+    </div>
+    <span class="tag">Research prototype · not for clinical use</span>
+  </header>
+
+  <div class="desk">
+    <form class="panel" id="intake" autocomplete="off">
+      <div class="samples">
+        <span class="small muted">Example patients</span>
+        <button type="button" data-sample="chest">Chest pain, 68</button>
+        <button type="button" data-sample="child">Child with fever, 2</button>
+        <button type="button" data-sample="ankle">Ankle injury, 27</button>
+        <button type="button" data-sample="clear">Clear form</button>
+      </div>
+
+      <fieldset>
+        <legend><h2>Patient and arrival</h2></legend>
+        <div class="grid">
+          <label>Age (years) <input type="number" id="age" min="0" max="110" step="1" inputmode="numeric"></label>
+          <label id="infantWrap" hidden>Age under 1 year
+            <select id="infant"><option value="45">Under 3 months</option><option value="200" selected>3 to 11 months</option></select></label>
+          <label>Sex <select id="sex"><option value="1">Female</option><option value="2">Male</option></select></label>
+          <label>Arrived by ambulance
+            <select id="arrems"><option value="2">No</option><option value="1">Yes</option><option value="-8">Unknown</option></select></label>
+          <label id="transferWrap" hidden>Transferred from another facility
+            <select id="transfer"><option value="2">No</option><option value="1">Yes</option><option value="-8">Unknown</option></select></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><h2>Vital signs at triage</h2></legend>
+        <p class="small muted">Leave a box empty if the reading was not taken. Nothing is pre-filled as normal.</p>
+        <div class="grid">
+          <label>Temperature (°C) <input type="number" id="temp" min="32" max="43.3" step="0.1" inputmode="decimal" placeholder="not taken"></label>
+          <label>Heart rate (/min) <input type="number" id="pulse" min="20" max="250" step="1" inputmode="numeric" placeholder="not taken"></label>
+          <label>Respiratory rate (/min) <input type="number" id="resp" min="4" max="80" step="1" inputmode="numeric" placeholder="not taken"></label>
+          <label>Systolic BP (mmHg) <input type="number" id="sbp" min="50" max="300" step="1" inputmode="numeric" placeholder="not taken"></label>
+          <label>Diastolic BP (mmHg) <input type="number" id="dbp" min="20" max="200" step="1" inputmode="numeric" placeholder="not taken"></label>
+          <label>Oxygen saturation (%) <input type="number" id="spo2" min="50" max="100" step="1" inputmode="numeric" placeholder="not taken"></label>
+          <label>Pain score
+            <select id="pain"><option value="-9">Not recorded</option><option value="-8">Unable to rate</option></select></label>
+        </div>
+        <label class="check"><input type="checkbox" id="doppler"> Pulse found only by Doppler or palpation (no number)</label>
+      </fieldset>
+
+      <fieldset>
+        <legend><h2>Reason for visit</h2></legend>
+        <label>Main reason <select id="rfv1"></select></label>
+        <label>Second reason (optional) <select id="rfv2"></select></label>
+      </fieldset>
+
+      <details>
+        <summary>More details</summary>
+        <div class="grid">
+          <label>Arrival hour <select id="hour"></select></label>
+          <label>Day of week
+            <select id="day"><option value="1">Sunday</option><option value="2">Monday</option><option value="3">Tuesday</option><option value="4">Wednesday</option><option value="5">Thursday</option><option value="6">Friday</option><option value="7">Saturday</option></select></label>
+          <label>Residence
+            <select id="residence"><option value="1">Private residence</option><option value="2">Nursing home</option><option value="3">Homeless</option><option value="4">Other</option><option value="-8">Unknown</option></select></label>
+          <label>Seen in this ED in the last 72 hours
+            <select id="seen72"><option value="2">No</option><option value="1">Yes</option><option value="-8">Unknown</option></select></label>
+          <label>Visit type
+            <select id="episode"><option value="1">Initial visit</option><option value="2">Follow-up</option><option value="-8">Unknown</option></select></label>
+        </div>
+      </details>
+    </form>
+
+    <section class="panel result" id="result" aria-live="polite">
+      <p class="muted" id="loading">Loading the models…</p>
+    </section>
+  </div>
+
+  <section class="panel evidence" id="evidence" hidden></section>
+</div>
+
+<script src="triage.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const pct = (p, digits) => (100 * p).toFixed(digits === undefined ? (p < 0.1 ? 1 : 0) : digits) + "%";
+  const MODULES = { 1: "Symptoms", 2: "Diseases", 3: "Diagnostic, screening and preventive", 4: "Treatment", 5: "Injuries and adverse effects",
+                    6: "Test results", 7: "Administrative", 8: "Other" };
+  const SAMPLES = {
+    chest: { age: 68, sex: 2, arrems: 1, transfer: 2, temp: 37.1, pulse: 118, resp: 24, sbp: 92, dbp: 58, spo2: 91, pain: 8, rfv1: /^Chest pain/, rfv2: /^Shortness of breath/ },
+    child: { age: 2, sex: 1, arrems: 2, temp: 39.4, pulse: 150, resp: 34, spo2: 97, pain: -8, rfv1: /^Fever/ },
+    ankle: { age: 27, sex: 2, arrems: 2, temp: 36.8, pulse: 78, resp: 16, sbp: 124, dbp: 78, spo2: 99, pain: 6, rfv1: /^Ankle symptoms/ },
+    clear: {},
+  };
+  let bundle = null;
+
+  function fillStaticOptions() {
+    for (let i = 0; i <= 10; i++) $("pain").add(new Option(String(i), String(i)));
+    for (let h = 0; h < 24; h++) $("hour").add(new Option(String(h).padStart(2, "0") + ":00", String(h)));
+    const now = new Date();
+    $("hour").value = String(now.getHours());
+    $("day").value = String(now.getDay() + 1);                      // NHAMCS: 1 = Sunday
+  }
+
+  function fillReasons() {
+    for (const [id, first] of [["rfv1", "Not recorded"], ["rfv2", "None"]]) {
+      const select = $(id);
+      select.add(new Option(first, ""));
+      const byModule = {};
+      for (const [code, name] of Object.entries(bundle.rfv)) (byModule[code[0]] = byModule[code[0]] || []).push([name, code]);
+      for (const m of Object.keys(byModule).sort()) {
+        const group = document.createElement("optgroup");
+        group.label = MODULES[m] || "Other";
+        for (const [name, code] of byModule[m].sort((a, b) => a[0].localeCompare(b[0]))) group.append(new Option(name + " · " + code, code));
+        select.append(group);
+      }
+    }
+  }
+
+  function loadSample(key) {
+    const s = SAMPLES[key];
+    const code = (re) => { const hit = Object.entries(bundle.rfv).find(([, name]) => re && re.test(name)); return hit ? hit[0] : ""; };
+    for (const id of ["age", "temp", "pulse", "resp", "sbp", "dbp", "spo2"]) $(id).value = s[id] === undefined ? "" : s[id];
+    $("sex").value = String(s.sex || 1);
+    $("arrems").value = String(s.arrems || 2);
+    $("transfer").value = String(s.transfer || 2);
+    $("pain").value = String(s.pain === undefined ? -9 : s.pain);
+    $("doppler").checked = false;
+    $("rfv1").value = code(s.rfv1);
+    $("rfv2").value = code(s.rfv2);
+    for (const b of document.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", String(b.dataset.sample === key && key !== "clear"));
+    update();
+  }
+
+  /* Form -> one raw NHAMCS-coded visit, so the same decoding rules as the training data apply. */
+  function readForm() {
+    const value = (id) => ($(id).value === "" ? -9 : Number($(id).value));
+    const age = value("age");
+    const ambulance = value("arrems");
+    const temp = value("temp");
+    const reason = (id) => ($(id).value === "" ? -9 : Number($(id).value) * 10);
+    return {
+      AGE: age === -9 ? null : Math.min(age, 94),                    // NHAMCS top-codes age
+      AGEDAYS: age === 0 ? value("infant") : -7,
+      SEX: value("sex"), ARRTIME: value("hour") * 100, VDAYR: value("day"),
+      ARREMS: ambulance, AMBTRANSFER: ambulance === 1 ? value("transfer") : -7,
+      RESIDNCE: value("residence"), SEEN72: value("seen72"), EPISODE: value("episode"),
+      TEMPF: temp === -9 ? -9 : Math.round((temp * 9 / 5 + 32) * 10), // stored as Fahrenheit x 10
+      PULSE: $("doppler").checked ? 998 : value("pulse"), RESPR: value("resp"), BPSYS: value("sbp"), BPDIAS: value("dbp"),
+      POPCT: value("spo2"), PAINSCALE: value("pain"),
+      RFV1: reason("rfv1"), RFV2: reason("rfv2"), RFV3: -9, RFV4: -9, RFV5: -9,
+    };
+  }
+
+  function update() {
+    $("infantWrap").hidden = $("age").value !== "0";
+    $("transferWrap").hidden = $("arrems").value !== "1";
+    const out = $("result");
+    out.replaceChildren();
+    if ($("age").value === "") {
+      out.append(el("h3", null, "Enter the patient's age to get a suggestion"),
+                 el("p", "muted", "Every other field is optional. Empty vital signs are treated as not taken, which the model also learns from."));
+      return;
+    }
+    const r = Triage.predict(bundle, readForm());
+    const names = bundle.meta.level_names;
+
+    const verdict = el("div", "verdict");
+    verdict.style.setProperty("--lv", `var(--l${r.level})`);
+    verdict.append(el("h2", null, "Suggested level"), el("div", "level", `${r.level} · ${names[r.level]}`));
+    verdict.append(el("p", "small muted", r.level === r.mostLikely
+      ? `Also the most likely level (${pct(r.proba[r.level - 1], 0)}).`
+      : `Most likely level is ${r.mostLikely} · ${names[r.mostLikely]} (${pct(r.proba[r.mostLikely - 1], 0)}). The suggestion is more urgent because under-triage is counted as ${bundle.meta.under_weight} times worse than over-triage.`));
+    out.append(verdict);
+
+    const bars = el("div", "bars");
+    bars.append(el("h2", null, "Probability of each level"));
+    r.proba.forEach((p, i) => {
+      const row = el("div", "bar"), track = el("div", "track"), fill = el("div", "fill");
+      row.style.setProperty("--lv", `var(--l${i + 1})`);
+      fill.style.width = pct(p, 1);
+      track.append(fill);
+      row.append(el("span", null, `${i + 1} · ${names[i + 1]}`), track, el("span", "num", pct(p, 0)));
+      bars.append(row);
+    });
+    out.append(bars);
+
+    const risks = el("div", "risks");
+    for (const [key, title, what] of [["critical", "Critical outcome", "ICU, operating room, cath lab or death"], ["admitted", "Hospital admission", "admission, observation or transfer"]]) {
+      const box = el("div", "risk");
+      box.append(el("h2", null, title), el("div", "num", pct(r[key])),
+                 el("p", "small muted", `Average visit ${pct(bundle.meta.base_rates[key])}. Counts ${what}.`));
+      risks.append(box);
+    }
+    out.append(risks);
+
+    const f = r.features, flags = el("div", "flags");
+    for (const [on, text] of [[f.DANGER_HR === 1, "Heart rate above the limit for this age"], [f.DANGER_RR === 1, "Respiratory rate above the limit for this age"],
+                              [f.DANGER_SPO2 === 1, "Oxygen saturation below 92%"], [f.SHOCK_INDEX > 1, "Shock index above 1"],
+                              [f.PULSE_DOPPLER === 1, "Pulse by Doppler only"]]) if (on) flags.append(el("span", "flag", text));
+    if (flags.children.length) out.append(flags);
+
+    out.append(el("p", "small muted note", `Models trained on ${bundle.meta.n_development.toLocaleString()} US emergency visits (${bundle.meta.trained_on}). ` +
+      "A suggestion supports the triage nurse and never replaces the nurse's judgement."));
+  }
+
+  function tableOf(headers, rows) {
+    const wrap = el("div", "scroll"), table = el("table"), head = el("tr");
+    headers.forEach((h) => head.append(el("th", null, h)));
+    table.append(head);
+    for (const cells of rows) { const tr = el("tr"); cells.forEach((c, i) => tr.append(el("td", i ? "num" : null, String(c)))); table.append(tr); }
+    wrap.append(table);
+    return wrap;
+  }
+
+  function renderEvidence() {
+    const box = $("evidence"), res = bundle.results, m = bundle.meta;
+    box.append(el("h3", null, `How well it works on ${m.n_test.toLocaleString()} visits from 2022, a year the models never saw`));
+    box.append(el("p", "muted", "Numbers in brackets are 95% confidence intervals that resample whole hospitals."));
+
+    box.append(el("h2", null, "Agreement with the triage nurse"));
+    box.append(tableOf(["Model and decision", "Weighted kappa", "Under-triage", "Over-triage", "Level 1 found", "Level 1-2 kept as 1-2"],
+      res.performance.filter((r) => r["model and decision"].startsWith(m.model)).map((r) =>
+        [r["model and decision"], r.weighted_kappa, r.undertriage, r.overtriage, r.recall_L1, r.high_acuity_sensitivity])));
+
+    box.append(el("h2", null, "Ranking patients by what happened to them (AUC)"));
+    const scores = [...new Set(res.outcomes.map((r) => r.score))];
+    const auc = (score, outcome) => (res.outcomes.find((r) => r.score === score && r.outcome === outcome) || {}).AUC || "";
+    box.append(tableOf(["Score", "Critical outcome", "Hospital admission"], scores.map((s) => [s, auc(s, "critical"), auc(s, "admitted")])));
+
+    box.append(el("h2", null, "Read before relying on a suggestion"));
+    const list = el("ul");
+    for (const text of [
+      "The suggested level agrees with nurses only moderately, and it finds few Level 1 patients. Arrival data alone does not carry what the nurse sees at the bedside.",
+      "The outcome risks rank patients better than the nurse's level alone, and best when combined with it. They are the more reliable output.",
+      "Payment type, race and ethnicity are never inputs. Error rates by age, sex, race and payer are reported with the project.",
+      "The data is a US national survey. Triage habits differ between hospitals and countries, so local validation is needed before any real use.",
+    ]) list.append(el("li", null, text));
+    box.append(list);
+    box.hidden = false;
+  }
+
+  fillStaticOptions();
+  fetch("model.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((data) => {
+    bundle = data;
+    fillReasons();
+    $("intake").addEventListener("input", () => {
+      for (const b of document.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", "false");
+      update();
+    });
+    for (const b of document.querySelectorAll("[data-sample]")) b.addEventListener("click", () => loadSample(b.dataset.sample));
+    $("intake").addEventListener("submit", (e) => e.preventDefault());
+    renderEvidence();
+    loadSample("chest");
+  }).catch(() => { $("loading").textContent = "The models could not be loaded. Reload the page to try again."; });
+})();
+</script>

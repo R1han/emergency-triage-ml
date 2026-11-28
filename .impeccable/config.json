@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "ui/index.html"
+        ],
+        "createdAt": "2026-11-28T15:11:59.907Z",
+        "reason": "False positive: #94a5ae is the dark-theme muted token and #ffffff the light-theme surface; the two never render together (dark surface is #162128, 6.4:1)"
+      }
+    ]
+  }
+}

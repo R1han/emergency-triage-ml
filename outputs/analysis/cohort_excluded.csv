@@ -1,0 +1,6 @@
+triage level field,visits,mean_age,ambulance_%,admitted_%,critical_%
+blank (-9),4780,39.2,15.4,14.6,4.2
+hospital does not triage (7),6461,40.0,13.3,11.5,1.5
+no triage (0),3796,38.4,13.1,9.1,2.1
+triage level recorded,99241,38.9,17.0,12.5,2.8
+unknown (-8),29823,38.3,16.4,13.5,2.9

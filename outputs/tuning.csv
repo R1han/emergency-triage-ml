@@ -1,0 +1,11 @@
+model,params,cv_log_loss,cv_log_loss_sd
+Logistic Regression,"{""C"": 0.1}",0.987920810925799,0.03021697494518822
+Logistic Regression,"{""C"": 1.0}",0.988861458694435,0.03290161795676979
+Random Forest,"{""min_samples_leaf"": 5}",1.0053504314220938,0.023541702174934568
+Random Forest,"{""min_samples_leaf"": 20}",1.0237483498751314,0.021454255784543897
+XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.9921490775420997,0.025649371883944602
+XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.9817970163348126,0.028873827615196787
+XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.9837581285889583,0.02785517022043916
+XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.9807960303435248,0.030820451499550896
+Neural Network (MLP),"{""alpha"": 0.0001}",0.9850754717181116,0.030850447460642496
+Neural Network (MLP),"{""alpha"": 0.01}",0.9874378017224418,0.034497688510554354

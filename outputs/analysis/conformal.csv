@@ -1,0 +1,3 @@
+target coverage,coverage_%,L1 coverage_%,L2 coverage_%,L3 coverage_%,L4 coverage_%,L5 coverage_%,mean set size,single-level sets_%
+90%,91.27,99.28,92.16,90.69,91.44,91.53,3.61,1.79
+80%,81.1,95.68,82.45,80.69,80.43,80.78,2.76,9.27

@@ -1,0 +1,20 @@
+// The browser code (ui/triage.js) must give the same numbers as Python for real 2022 visits.
+// Run after `python -m triage.export_ui`:   node tests/ui_parity.js
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const Triage = require("../ui/triage.js");
+
+const ui = path.join(__dirname, "..", "ui");
+const bundle = JSON.parse(fs.readFileSync(path.join(ui, "model.json"), "utf8"));
+const cases = JSON.parse(fs.readFileSync(path.join(ui, "parity.json"), "utf8"));
+
+let worst = 0;
+for (const c of cases) {
+  const got = Triage.predict(bundle, c.raw);
+  const diffs = [...got.proba.map((p, i) => Math.abs(p - c.proba[i])), Math.abs(got.critical - c.critical), Math.abs(got.admitted - c.admitted)];
+  worst = Math.max(worst, ...diffs);
+  assert.strictEqual(got.level, c.level, `level differs for ${JSON.stringify(c.raw)}`);
+}
+assert.ok(worst < 1e-4, `largest probability difference ${worst}`);
+console.log(`${cases.length} visits match Python (largest probability difference ${worst.toExponential(1)})`);

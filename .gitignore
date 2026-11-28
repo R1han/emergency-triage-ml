@@ -22,3 +22,4 @@ desktop.ini
 # Downloaded CDC files and derived caches (python -m triage.data rebuilds them)
 data/raw/
 data/*.csv.gz
+outputs/probabilities.npz
