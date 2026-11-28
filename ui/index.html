@@ -1,136 +1,167 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Triage Desk</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-  /* Layout: an app shell. A sidebar switches between four views (Assess, Performance, Second-look alert, About);
-     each view is a column of cards. The five level colours follow the tags used on triage boards. */
+  /* Layout: a light SaaS dashboard. Sidebar on the left; each view is a column of white cards on a soft grey page.
+     Patient entry is a four-step wizard that ends on a result screen. One accent colour; the five level
+     colours follow the tags used on triage boards. Single light theme by design. */
   :root {
-    --bg: #f5f6f8; --surface: #ffffff; --raised: #f8fafb; --ink: #0f1a24; --muted: #5d6b78; --line: #e3e7ec;
-    --accent: #0d7a6f; --accent-soft: #e2f3f0; --on-accent: #ffffff;
+    color-scheme: light;
+    --bg: #f6f8fa; --surface: #ffffff; --sunken: #f1f3f6; --ink: #1a2033; --muted: #677084; --line: #e2e6ec;
+    --accent: #5563f5; --accent-ink: #3f4bd4; --accent-soft: #eef0ff; --on-accent: #ffffff;
     --l1: #c5302a; --l2: #b55800; --l3: #876500; --l4: #24774a; --l5: #2c6cb0;
-    --shadow: 0 1px 2px rgba(15, 26, 36, 0.05), 0 4px 16px rgba(15, 26, 36, 0.04);
+    --shadow: 0 1px 1px rgba(26, 32, 51, 0.04), 0 2px 6px rgba(26, 32, 51, 0.06);
     --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0c1217; --surface: #131b22; --raised: #18222b; --ink: #e7edf2; --muted: #93a2af; --line: #24313c;
-      --accent: #3fc4b5; --accent-soft: #12332f; --on-accent: #06211e;
-      --l1: #ff6f66; --l2: #ffa24d; --l3: #edc548; --l4: #5ccb8c; --l5: #6cb0f2;
-      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3); color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #0c1217; --surface: #131b22; --raised: #18222b; --ink: #e7edf2; --muted: #93a2af; --line: #24313c;
-    --accent: #3fc4b5; --accent-soft: #12332f; --on-accent: #06211e;
-    --l1: #ff6f66; --l2: #ffa24d; --l3: #edc548; --l4: #5ccb8c; --l5: #6cb0f2;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3); color-scheme: dark;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
   h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
   h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
-  h3 { font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; }
   p { margin: 0; }
   .muted { color: var(--muted); }
   .small { font-size: 12.5px; }
-  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* shell */
-  .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100dvh; }
-  .side { position: sticky; top: 0; align-self: start; height: 100dvh; display: flex; flex-direction: column; gap: 24px;
-          padding: 22px 14px; background: var(--surface); border-right: 1px solid var(--line); }
+  .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
+  .side { position: sticky; top: 0; align-self: start; height: 100dvh; display: flex; flex-direction: column; gap: 22px;
+          padding: 20px 12px; background: var(--surface); border-right: 1px solid var(--line); }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
   .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
   nav { display: grid; gap: 2px; }
-  nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 500; }
-  nav a:hover { background: var(--raised); color: var(--ink); }
-  nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 500; }
+  nav a:hover { background: var(--sunken); color: var(--ink); }
+  nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
   nav svg, .mark svg { width: 16px; height: 16px; flex: none; }
-  .side-note { margin-top: auto; padding: 12px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
-  main { min-width: 0; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .view { max-width: 1080px; margin: 0 auto; display: grid; gap: 20px; }
-  .head { display: grid; gap: 4px; }
-  .head p { max-width: 70ch; }
-  @media (min-width: 901px) { main { padding-left: 32px; padding-right: 32px; } }
-  @media (max-width: 900px) {
+  .side-note { margin-top: auto; padding: 12px; border-radius: 8px; background: var(--sunken); }
+  main { min-width: 0; padding-block: 28px 64px; padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); }
+  .view { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
+  .head > div { display: grid; gap: 4px; }
+  .head p { max-width: 68ch; }
+  .badge { font-size: 12px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: var(--sunken); color: var(--muted); white-space: nowrap; }
+  @media (max-width: 860px) {
     .app { grid-template-columns: minmax(0, 1fr); }
-    .side { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; height: auto; flex-direction: row; align-items: center; gap: 12px;
-            padding: 10px max(16px, env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    .side { position: static; height: auto; flex-direction: row; align-items: center; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
     .brand span, .side-note { display: none; }
-    nav { display: flex; gap: 4px; }
-    nav a { white-space: nowrap; padding: 6px 10px; }
+    nav { display: flex; }
+    nav a { white-space: nowrap; }
+    main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   }
 
-  /* cards and form */
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 16px; min-width: 0; align-content: start; }
-  .cols { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+  /* cards, buttons, fields */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 20px; display: grid; gap: 16px; min-width: 0; align-content: start; }
   .two { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
-  .stack { display: grid; gap: 20px; min-width: 0; }
-  .sticky { position: sticky; top: 20px; }
-  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } .sticky { position: static; } }
+  .stack { display: grid; gap: 12px; min-width: 0; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  label { display: grid; gap: 5px; font-size: 12.5px; font-weight: 500; color: var(--muted); min-width: 0; }
-  input[type="number"], select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; }
-  input[type="number"]:hover, select:hover { border-color: var(--muted); }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .field { display: grid; gap: 6px; min-width: 0; }
+  .field > span, .field > label { font-size: 13px; font-weight: 500; color: var(--ink); }
+  .btn { font: inherit; font-weight: 500; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; box-shadow: 0 1px 1px rgba(26, 32, 51, 0.04); }
+  .btn:hover { background: var(--sunken); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { background: var(--accent-ink); }
+  .btn.quiet { border-color: transparent; box-shadow: none; color: var(--muted); }
+  .btn.chip { padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+  .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+  input[type="number"], input[type="text"], select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; box-shadow: 0 1px 1px rgba(26, 32, 51, 0.04); }
+  input:hover, select:hover { border-color: #c5ccd6; }
+  input:focus, select:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   input::placeholder { color: var(--muted); opacity: 1; }
-  .check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 13.5px; font-weight: 400; }
-  .checks { display: grid; gap: 7px 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-  button, .seg button { font: inherit; font-weight: 500; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  button:hover { border-color: var(--muted); }
-  button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  details summary { cursor: pointer; font-weight: 600; font-size: 15px; }
-  details[open] summary { margin-bottom: 16px; }
-  .badge { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .unit { position: relative; }
+  .unit input { padding-right: 58px; }
+  .unit em { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12.5px; color: var(--muted); pointer-events: none; }
+  /* segmented control: a few options, one chosen */
+  .seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; background: var(--sunken); border-radius: 8px; max-width: 100%; }
+  .seg button { font: inherit; font-weight: 500; font-size: 13px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(26, 32, 51, 0.14); }
+  .seg.tight button { padding: 5px 9px; min-width: 32px; }
+  .field .seg { justify-self: start; }
+  /* switch */
+  .switch { display: flex; gap: 10px; align-items: center; font-size: 13px; cursor: pointer; }
+  .switch input { appearance: none; width: 34px; height: 20px; border-radius: 999px; background: #cfd5de; position: relative; margin: 0; cursor: pointer; flex: none; transition: background 0.15s; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(26, 32, 51, 0.3); transition: transform 0.15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::after { transform: translateX(14px); }
+  /* pill toggles for conditions */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pills label { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; cursor: pointer; background: var(--surface); }
+  .pills label:hover { background: var(--sunken); }
+  .pills input { position: absolute; opacity: 0; pointer-events: none; }
+  .pills label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
+  .pills label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* search box with suggestions */
+  .combo { position: relative; }
+  .combo-list { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(26, 32, 51, 0.12); padding: 4px; display: grid; }
+  .combo-list button { font: inherit; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; color: var(--ink); }
+  .combo-list button:hover { background: var(--accent-soft); color: var(--accent-ink); }
+  .combo-list p { padding: 7px 10px; }
+
+  /* wizard */
+  #intake { max-width: 760px; }
+  .stepper { display: flex; align-items: center; gap: 10px; list-style: none; margin: 0; padding: 0; max-width: none; }
+  .stepper li { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .stepper li:last-child { flex: none; }
+  .stepper button { display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 500; font-size: 13px; color: var(--muted); background: transparent; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+  .stepper i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; background: var(--sunken); color: var(--muted); flex: none; }
+  .stepper li::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 1px; min-width: 12px; }
+  .stepper li:last-child::after { display: none; }
+  .stepper li.done i { background: var(--accent-soft); color: var(--accent-ink); }
+  .stepper li.done::after { background: var(--accent); }
+  .stepper li.now button { color: var(--ink); font-weight: 600; }
+  .stepper li.now i { background: var(--accent); color: var(--on-accent); }
+  .foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .error { color: var(--l1); font-size: 13px; }
 
   /* result */
-  .verdict { display: grid; gap: 6px; padding: 18px; border-radius: 10px; background: color-mix(in srgb, var(--lv) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--lv) 35%, var(--line)); }
+  .result-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 860px) { .result-grid { grid-template-columns: minmax(0, 1fr); } }
+  .verdict { display: grid; gap: 8px; padding: 18px; border-radius: 10px; background: color-mix(in srgb, var(--lv) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--lv) 30%, var(--line)); }
   .verdict .level { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--lv); }
   .verdict .digit { width: 44px; height: 44px; border-radius: 10px; background: var(--lv); color: var(--surface); display: grid; place-items: center; font-size: 24px; }
-  .bars { display: grid; gap: 8px; }
+  .bars { display: grid; gap: 9px; }
   .bar { display: grid; grid-template-columns: var(--label, 118px) minmax(0, 1fr) var(--value, 46px); gap: 10px; align-items: center; font-size: 13px; }
-  .track { position: relative; height: 10px; border-radius: 5px; background: var(--raised); border: 1px solid var(--line); }
-  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--lv, var(--accent)); min-width: 2px; }
+  .track { position: relative; height: 8px; border-radius: 4px; background: var(--sunken); }
+  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--lv, var(--accent)); min-width: 2px; }
   .whisker { position: absolute; top: 50%; height: 2px; background: var(--ink); transform: translateY(-50%); }
   .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 1px; }
-  .bar .num { text-align: right; }
-  .risks { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-  .risk { display: grid; gap: 6px; padding: 14px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
-  .risk .num { font-size: 26px; font-weight: 500; line-height: 1.1; }
+  .bar .num { text-align: right; font-weight: 500; }
+  .risks { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .risk { display: grid; gap: 6px; }
+  .big { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
-  .chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
-  .chip.up { color: var(--l1); border-color: color-mix(in srgb, var(--l1) 40%, var(--line)); }
-  .chip.down { color: var(--l4); border-color: color-mix(in srgb, var(--l4) 40%, var(--line)); }
-  .chip.flag { color: var(--l1); background: color-mix(in srgb, var(--l1) 10%, var(--surface)); border-color: transparent; font-weight: 600; }
+  .chip { padding: 3px 10px; border-radius: 999px; background: var(--sunken); font-weight: 500; }
+  .chip.up { color: var(--l1); background: color-mix(in srgb, var(--l1) 9%, var(--surface)); }
+  .chip.down { color: var(--l4); background: color-mix(in srgb, var(--l4) 10%, var(--surface)); }
 
   /* data views */
   .kpis { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 18px; display: grid; gap: 4px; }
-  .kpi .num { font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 16px 18px; display: grid; gap: 4px; }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 500; font-size: 12px; white-space: nowrap; }
   tr:last-child td { border-bottom: 0; }
-  td.num { white-space: nowrap; }
+  td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   td .ci { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
   svg text { font: 11px var(--sans); fill: var(--muted); }
   .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
   .key { display: inline-flex; align-items: center; gap: 6px; }
   .key i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); display: inline-block; }
   .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px; max-width: 420px; }
-  .dot { aspect-ratio: 1; border-radius: 50%; background: var(--raised); border: 1px solid var(--line); }
-  .dot.flagged { background: var(--l2); border-color: var(--l2); }
-  .dot.caught { background: var(--l1); border-color: var(--l1); }
-  .dot.missed { background: var(--surface); border: 2px solid var(--l1); }
+  .dot { aspect-ratio: 1; border-radius: 50%; background: var(--sunken); }
+  .dot.flagged { background: #f0a23c; }
+  .dot.caught { background: var(--l1); }
+  .dot.missed { background: var(--surface); box-shadow: inset 0 0 0 2px var(--l1); }
   ul, ol { margin: 0; padding-left: 18px; display: grid; gap: 7px; max-width: 78ch; }
   .steps { counter-reset: s; list-style: none; padding: 0; }
   .steps li { counter-increment: s; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
-  .steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+  .steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
 </style>
 
 <div class="app">
@@ -147,72 +178,87 @@
 
   <main>
     <!-- ================= Assess -->
-    <section class="view" id="assess">
-      <div class="head"><h1>Assess a patient</h1>
-        <p class="muted">Enter what is known at arrival. The suggestion and risks update as you type.</p></div>
-      <div class="cols">
-        <form class="stack" id="intake" autocomplete="off">
-          <div class="card">
-            <div class="row"><h3>Try an example</h3>
-              <button type="button" data-sample="chest">Chest pain, 68</button>
-              <button type="button" data-sample="child">Child with fever, 2</button>
-              <button type="button" data-sample="ankle">Ankle injury, 27</button>
-              <button type="button" data-sample="clear">Clear</button></div>
+    <section class="view wizard" id="assess">
+      <div class="head"><div><h1>Assess a patient</h1>
+        <p class="muted">Four short steps, then a suggested triage level and outcome risk.</p></div>
+        <span class="badge">Research prototype</span></div>
+
+      <form class="card" id="intake" autocomplete="off">
+        <ol class="stepper" id="stepper"></ol>
+
+        <div class="stack" data-step="0">
+          <h2>Patient</h2>
+          <div class="grid">
+            <div class="field"><label for="age">Age</label><div class="unit"><input type="number" id="age" min="0" max="110" step="1" inputmode="numeric"><em>years</em></div></div>
+            <div class="field" id="infantWrap" hidden><span>Under 1 year</span><div class="seg" data-for="infant" data-options='[["45","Under 3 months"],["200","3 to 11 months"]]'></div><input type="hidden" id="infant" value="200"></div>
+            <div class="field"><span>Sex</span><div class="seg" data-for="sex" data-options='[["1","Female"],["2","Male"]]'></div><input type="hidden" id="sex" value="1"></div>
           </div>
-          <div class="card"><h2>Patient and arrival</h2>
-            <div class="grid">
-              <label>Age (years) <input type="number" id="age" min="0" max="110" step="1" inputmode="numeric"></label>
-              <label id="infantWrap" hidden>Age under 1 year
-                <select id="infant"><option value="45">Under 3 months</option><option value="200" selected>3 to 11 months</option></select></label>
-              <label>Sex <select id="sex"><option value="1">Female</option><option value="2">Male</option></select></label>
-              <label>Arrived by ambulance
-                <select id="arrems"><option value="2">No</option><option value="1">Yes</option><option value="-8">Unknown</option></select></label>
-              <label id="transferWrap" hidden>Transferred from another facility
-                <select id="transfer"><option value="2">No</option><option value="1">Yes</option><option value="-8">Unknown</option></select></label>
-            </div>
+          <div class="grid">
+            <div class="field"><span>Arrived by ambulance</span><div class="seg" data-for="arrems" data-options='[["1","Yes"],["2","No"],["-8","Unknown"]]'></div><input type="hidden" id="arrems" value="2"></div>
+            <div class="field" id="transferWrap" hidden><span>Transferred from another facility</span><div class="seg" data-for="transfer" data-options='[["1","Yes"],["2","No"],["-8","Unknown"]]'></div><input type="hidden" id="transfer" value="2"></div>
           </div>
-          <div class="card"><h2>Vital signs at triage</h2>
-            <p class="small muted">Leave a box empty if the reading was not taken. Nothing is pre-filled as normal.</p>
-            <div class="grid">
-              <label>Temperature (°C) <input type="number" id="temp" min="32" max="43.3" step="0.1" inputmode="decimal" placeholder="not taken"></label>
-              <label>Heart rate (/min) <input type="number" id="pulse" min="20" max="250" step="1" inputmode="numeric" placeholder="not taken"></label>
-              <label>Respiratory rate (/min) <input type="number" id="resp" min="4" max="80" step="1" inputmode="numeric" placeholder="not taken"></label>
-              <label>Systolic BP (mmHg) <input type="number" id="sbp" min="50" max="300" step="1" inputmode="numeric" placeholder="not taken"></label>
-              <label>Diastolic BP (mmHg) <input type="number" id="dbp" min="20" max="200" step="1" inputmode="numeric" placeholder="not taken"></label>
-              <label>Oxygen saturation (%) <input type="number" id="spo2" min="50" max="100" step="1" inputmode="numeric" placeholder="not taken"></label>
-              <label>Pain score
-                <select id="pain"><option value="-9">Not recorded</option><option value="-8">Unable to rate</option></select></label>
-            </div>
-            <label class="check"><input type="checkbox" id="doppler"> Pulse found only by Doppler or palpation (no number)</label>
+          <p class="error" id="ageError" hidden>Enter the patient's age to continue.</p>
+          <div class="row"><span class="small muted">Or start from an example:</span>
+            <button type="button" class="btn chip" data-sample="chest">Chest pain, 68</button>
+            <button type="button" class="btn chip" data-sample="child">Child with fever, 2</button>
+            <button type="button" class="btn chip" data-sample="ankle">Ankle injury, 27</button></div>
+        </div>
+
+        <div class="stack" data-step="1" hidden>
+          <h2>Vital signs at triage</h2>
+          <p class="small muted">Leave a box empty if the reading was not taken. Nothing is pre-filled as normal.</p>
+          <div class="grid">
+            <div class="field"><label for="temp">Temperature</label><div class="unit"><input type="number" id="temp" min="32" max="43.3" step="0.1" inputmode="decimal" placeholder="Not taken"><em>°C</em></div></div>
+            <div class="field"><label for="pulse">Heart rate</label><div class="unit"><input type="number" id="pulse" min="20" max="250" step="1" inputmode="numeric" placeholder="Not taken"><em>/min</em></div></div>
+            <div class="field"><label for="resp">Respiratory rate</label><div class="unit"><input type="number" id="resp" min="4" max="80" step="1" inputmode="numeric" placeholder="Not taken"><em>/min</em></div></div>
+            <div class="field"><label for="sbp">Systolic blood pressure</label><div class="unit"><input type="number" id="sbp" min="50" max="300" step="1" inputmode="numeric" placeholder="Not taken"><em>mmHg</em></div></div>
+            <div class="field"><label for="dbp">Diastolic blood pressure</label><div class="unit"><input type="number" id="dbp" min="20" max="200" step="1" inputmode="numeric" placeholder="Not taken"><em>mmHg</em></div></div>
+            <div class="field"><label for="spo2">Oxygen saturation</label><div class="unit"><input type="number" id="spo2" min="50" max="100" step="1" inputmode="numeric" placeholder="Not taken"><em>%</em></div></div>
           </div>
-          <div class="card"><h2>Reason for visit</h2>
-            <div class="grid">
-              <label>Main reason <select id="rfv1"></select></label>
-              <label>Second reason (optional) <select id="rfv2"></select></label>
-            </div>
+          <label class="switch"><input type="checkbox" id="doppler"> Pulse found only by Doppler or palpation (no number)</label>
+          <div class="field"><span>Pain score</span><div class="seg tight" data-for="pain" id="painSeg"></div><input type="hidden" id="pain" value="-9"></div>
+        </div>
+
+        <div class="stack" data-step="2" hidden>
+          <h2>Reason for visit</h2>
+          <div class="field"><label for="rfv1_text">Main reason</label>
+            <div class="combo"><input type="text" id="rfv1_text" placeholder="Search, for example chest pain" role="combobox" aria-expanded="false" aria-controls="rfv1_list"><div class="combo-list" id="rfv1_list" hidden></div></div>
+            <input type="hidden" id="rfv1" value=""></div>
+          <div class="row" id="common"><span class="small muted">Common:</span></div>
+          <div class="field"><label for="rfv2_text">Second reason (optional)</label>
+            <div class="combo"><input type="text" id="rfv2_text" placeholder="Search" role="combobox" aria-expanded="false" aria-controls="rfv2_list"><div class="combo-list" id="rfv2_list" hidden></div></div>
+            <input type="hidden" id="rfv2" value=""></div>
+        </div>
+
+        <div class="stack" data-step="3" hidden>
+          <h2>History</h2>
+          <div class="field"><span>Known medical conditions</span><div class="seg" data-for="histState" data-options='[["2","Not recorded"],["1","None"],["0","Has conditions"]]'></div><input type="hidden" id="histState" value="2"></div>
+          <div class="pills" id="conditions" hidden></div>
+          <div class="grid">
+            <div class="field"><span>Seen in this ED in the last 72 hours</span><div class="seg" data-for="seen72" data-options='[["1","Yes"],["2","No"],["-8","Unknown"]]'></div><input type="hidden" id="seen72" value="2"></div>
+            <div class="field"><span>Visit type</span><div class="seg" data-for="episode" data-options='[["1","Initial"],["2","Follow-up"],["-8","Unknown"]]'></div><input type="hidden" id="episode" value="1"></div>
           </div>
-          <div class="card"><h2>Medical history</h2>
-            <label>Known conditions
-              <select id="histState"><option value="2">Not recorded</option><option value="1">None of the conditions listed</option><option value="0">Has one or more</option></select></label>
-            <div class="checks" id="conditions" hidden></div>
+          <div class="grid">
+            <div class="field"><label for="residence">Residence</label>
+              <select id="residence"><option value="1">Private residence</option><option value="2">Nursing home</option><option value="3">Homeless</option><option value="4">Other</option><option value="-8">Unknown</option></select></div>
+            <div class="field"><label for="day">Arrival day</label>
+              <select id="day"><option value="1">Sunday</option><option value="2">Monday</option><option value="3">Tuesday</option><option value="4">Wednesday</option><option value="5">Thursday</option><option value="6">Friday</option><option value="7">Saturday</option></select></div>
+            <div class="field"><label for="hour">Arrival hour</label><select id="hour"></select></div>
           </div>
-          <details class="card">
-            <summary>More details</summary>
-            <div class="grid">
-              <label>Arrival hour <select id="hour"></select></label>
-              <label>Day of week
-                <select id="day"><option value="1">Sunday</option><option value="2">Monday</option><option value="3">Tuesday</option><option value="4">Wednesday</option><option value="5">Thursday</option><option value="6">Friday</option><option value="7">Saturday</option></select></label>
-              <label>Residence
-                <select id="residence"><option value="1">Private residence</option><option value="2">Nursing home</option><option value="3">Homeless</option><option value="4">Other</option><option value="-8">Unknown</option></select></label>
-              <label>Seen in this ED in the last 72 hours
-                <select id="seen72"><option value="2">No</option><option value="1">Yes</option><option value="-8">Unknown</option></select></label>
-              <label>Visit type
-                <select id="episode"><option value="1">Initial visit</option><option value="2">Follow-up</option><option value="-8">Unknown</option></select></label>
-            </div>
-          </details>
-        </form>
-        <div class="card sticky" id="result" aria-live="polite"><p class="muted" id="loading">Loading the models…</p></div>
+        </div>
+
+        <div class="foot" id="foot">
+          <button type="button" class="btn" id="back">Back</button>
+          <button type="button" class="btn primary" id="next">Continue</button>
+        </div>
+      </form>
+
+      <div class="stack" id="resultView" hidden>
+        <div class="result-grid" id="result"></div>
+        <div class="row"><button type="button" class="btn" id="edit">Edit answers</button><button type="button" class="btn primary" id="fresh">New patient</button></div>
+        <p class="small muted">A suggestion supports the triage nurse and never replaces the nurse's judgement.</p>
       </div>
+      <p class="muted" id="loading">Loading the models…</p>
     </section>
 
     <section class="view" id="performance" hidden></section>
@@ -230,8 +276,8 @@
   const add = (parent, ...kids) => { parent.append(...kids); return parent; };
   const pct = (p, digits) => (100 * p).toFixed(digits === undefined ? (p < 0.1 ? 1 : 0) : digits) + "%";
   const ci = (s) => (String(s).match(/-?\d+\.?\d*/g) || []).map(Number);          // "0.838 (0.816 to 0.862)" -> [0.838, 0.816, 0.862]
-  const MODULES = { 1: "Symptoms", 2: "Diseases", 3: "Diagnostic, screening and preventive", 4: "Treatment", 5: "Injuries and adverse effects",
-                    6: "Test results", 7: "Administrative", 8: "Other" };
+  const STEPS = ["Patient", "Vital signs", "Reason for visit", "History"];
+  const COMMON = [/^Chest pain/, /^Shortness of breath/, /^Stomach and abdominal pain/, /^Fever/, /^Headache/, /^Back symptoms/, /^Cough/];
   const SAMPLES = {
     chest: { age: 68, sex: 2, arrems: 1, transfer: 2, temp: 37.1, pulse: 118, resp: 24, sbp: 92, dbp: 58, spo2: 91, pain: 8, rfv1: /^Chest pain/, rfv2: /^Shortness of breath/, history: ["HTN", "CAD", "DIABTYP2"] },
     child: { age: 2, sex: 1, arrems: 2, temp: 39.4, pulse: 150, resp: 34, spo2: 97, pain: -8, rfv1: /^Fever/, history: [] },
@@ -244,8 +290,9 @@
     DANGER_RR: "Respiratory rate for age", DANGER_SPO2: "Low oxygen saturation", N_DANGER: "Danger-zone vital signs", N_CONDITIONS: "Number of conditions",
     SEX: "Sex", ARREMS: "Arrival by ambulance", AMBTRANSFER: "Transfer from another facility", RESIDNCE: "Residence", SEEN72: "Seen in the last 72 hours",
     EPISODE: "Visit type", VDAYR: "Day of week", RFV1_3D: "Main reason for visit", RFV1_MODULE: "Type of main reason", RFV2_3D: "Second reason for visit" };
-  let bundle = null;
+  let bundle = null, step = 0;
   const inputName = (f) => INPUT_NAMES[f] || bundle.meta.history[f] || f;
+  const reasonCode = (re) => { const hit = Object.entries(bundle.rfv).find(([, name]) => re && re.test(name)); return hit ? hit[0] : ""; };
 
   // ---------------------------------------------------------------- small building blocks
   function card(title, note) {
@@ -254,8 +301,8 @@
     if (note) c.append(el("p", "small muted", note));
     return c;
   }
-  function head(title, text) { return add(el("div", "head"), el("h1", null, title), el("p", "muted", text)); }
-  function kpi(label, value, note) { return add(el("div", "kpi"), el("h3", null, label), el("div", "num", value), el("p", "small muted", note)); }
+  function head(title, text) { return add(el("div", "head"), add(el("div"), el("h1", null, title), el("p", "muted", text))); }
+  function kpi(label, value, note) { return add(el("div", "kpi"), el("h3", null, label), el("div", "big", value), el("p", "small muted", note)); }
   function table(headers, rows) {
     const t = el("table"), h = el("tr");
     headers.forEach((x) => h.append(el("th", null, x)));
@@ -273,6 +320,7 @@
   }
   const rate = (s) => { const [e, lo, hi] = ci(s); return [pct(e, 1), `${pct(lo, 0)} to ${pct(hi, 0)}`]; };   // table cell: value + interval
   const score = (s) => { const [e, lo, hi] = ci(s); return [e.toFixed(3), `${lo.toFixed(2)} to ${hi.toFixed(2)}`]; };
+  const capital = (s) => s.replace(/^./, (c) => c.toUpperCase());
 
   /* Horizontal bars on a shared scale [min, max], with an optional interval drawn over each bar. */
   function barList(rows, min, max, widths) {
@@ -316,50 +364,86 @@
     return add(el("div", "stack"), svg, legend);
   }
 
-  // ---------------------------------------------------------------- Assess
-  function fillStaticOptions() {
-    for (let i = 0; i <= 10; i++) $("pain").add(new Option(String(i), String(i)));
+  // ---------------------------------------------------------------- Assess: controls
+  /* Segmented control: buttons that write the chosen value into the hidden input named by data-for. */
+  function buildSegments() {
+    $("painSeg").dataset.options = JSON.stringify([["-9", "Not recorded"], ["-8", "Unable to rate"], ...Array.from({ length: 11 }, (_, i) => [String(i), String(i)])]);
+    for (const box of document.querySelectorAll(".seg[data-for]")) {
+      for (const [value, label] of JSON.parse(box.dataset.options)) {
+        const b = el("button", null, label);
+        b.type = "button"; b.dataset.v = value;
+        b.addEventListener("click", () => { $(box.dataset.for).value = value; sync(); });
+        box.append(b);
+      }
+    }
+  }
+  /* Search box: type to filter the reason-for-visit list, click to choose. The code is kept in the hidden input. */
+  function buildCombo(id) {
+    const text = $(id + "_text"), list = $(id + "_list"), reasons = Object.entries(bundle.rfv);
+    const close = () => { list.hidden = true; text.setAttribute("aria-expanded", "false"); };
+    const show = () => {
+      const words = text.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const hits = reasons.filter(([, name]) => words.every((w) => name.toLowerCase().includes(w))).slice(0, 8);
+      list.replaceChildren(...(hits.length ? hits.map(([code, name]) => {
+        const b = el("button", null, name);
+        b.type = "button";
+        b.addEventListener("mousedown", (e) => { e.preventDefault(); setReason(id, code); close(); });
+        return b;
+      }) : [el("p", "small muted", "No matching reason. Try another word.")]));
+      list.hidden = false; text.setAttribute("aria-expanded", "true");
+    };
+    text.addEventListener("input", () => { $(id).value = ""; show(); });
+    text.addEventListener("focus", show);
+    text.addEventListener("blur", () => { close(); if (!$(id).value) text.value = ""; });
+  }
+  function setReason(id, code) { $(id).value = code; $(id + "_text").value = code ? bundle.rfv[code] : ""; sync(); }
+  function buildCommon() {
+    for (const re of COMMON) {
+      const code = reasonCode(re);
+      if (!code) continue;
+      const b = el("button", "btn chip", bundle.rfv[code].replace(/ \(.*| and related.*|, pain in head|, cramps.*/, ""));
+      b.type = "button"; b.dataset.code = code;
+      b.addEventListener("click", () => setReason("rfv1", code));
+      $("common").append(b);
+    }
+  }
+  function buildConditions() {
+    for (const [code, name] of Object.entries(bundle.meta.history)) {
+      const label = el("label"), box = document.createElement("input");
+      box.type = "checkbox"; box.id = "h_" + code;
+      $("conditions").append(add(label, box, document.createTextNode(name)));
+    }
+  }
+  function buildClock() {
     for (let h = 0; h < 24; h++) $("hour").add(new Option(String(h).padStart(2, "0") + ":00", String(h)));
     const now = new Date();
     $("hour").value = String(now.getHours());
     $("day").value = String(now.getDay() + 1);                      // NHAMCS: 1 = Sunday
   }
-  function fillConditions() {
-    for (const [code, name] of Object.entries(bundle.meta.history)) {
-      const label = el("label", "check"), box = document.createElement("input");
-      box.type = "checkbox"; box.id = "h_" + code;
-      $("conditions").append(add(label, box, document.createTextNode(" " + name)));
-    }
-  }
-  function fillReasons() {
-    for (const [id, first] of [["rfv1", "Not recorded"], ["rfv2", "None"]]) {
-      const select = $(id);
-      select.add(new Option(first, ""));
-      const byModule = {};
-      for (const [code, name] of Object.entries(bundle.rfv)) (byModule[code[0]] = byModule[code[0]] || []).push([name, code]);
-      for (const m of Object.keys(byModule).sort()) {
-        const group = document.createElement("optgroup");
-        group.label = MODULES[m] || "Other";
-        for (const [name, code] of byModule[m].sort((a, b) => a[0].localeCompare(b[0]))) group.append(new Option(name + " · " + code, code));
-        select.append(group);
-      }
-    }
+  /* Bring every control in line with the stored values, and show or hide the dependent fields. */
+  function sync() {
+    for (const box of document.querySelectorAll(".seg[data-for]"))
+      for (const b of box.children) b.setAttribute("aria-pressed", String(b.dataset.v === $(box.dataset.for).value));
+    for (const b of $("common").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.code === $("rfv1").value));
+    $("infantWrap").hidden = $("age").value !== "0";
+    $("transferWrap").hidden = $("arrems").value !== "1";
+    $("conditions").hidden = $("histState").value !== "0";
+    if ($("age").value !== "") $("ageError").hidden = true;
   }
   function loadSample(key) {
     const s = SAMPLES[key];
-    const code = (re) => { const hit = Object.entries(bundle.rfv).find(([, name]) => re && re.test(name)); return hit ? hit[0] : ""; };
     for (const id of ["age", "temp", "pulse", "resp", "sbp", "dbp", "spo2"]) $(id).value = s[id] === undefined ? "" : s[id];
     $("sex").value = String(s.sex || 1);
     $("arrems").value = String(s.arrems || 2);
     $("transfer").value = String(s.transfer || 2);
     $("pain").value = String(s.pain === undefined ? -9 : s.pain);
     $("doppler").checked = false;
-    $("rfv1").value = code(s.rfv1);
-    $("rfv2").value = code(s.rfv2);
+    setReason("rfv1", reasonCode(s.rfv1));
+    setReason("rfv2", reasonCode(s.rfv2));
     $("histState").value = s.history === undefined ? "2" : s.history.length ? "0" : "1";
     for (const c of Object.keys(bundle.meta.history)) $("h_" + c).checked = (s.history || []).includes(c);
-    for (const b of document.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", String(b.dataset.sample === key && key !== "clear"));
-    update();
+    $("seen72").value = "2"; $("episode").value = "1"; $("residence").value = "1";
+    sync();
   }
   /* Form -> one raw NHAMCS-coded visit, so the same decoding rules as the training data apply. */
   function readForm() {
@@ -381,19 +465,32 @@
       RFV1: reason("rfv1"), RFV2: reason("rfv2"), RFV3: -9, RFV4: -9, RFV5: -9,
     };
   }
-  function update() {
-    $("infantWrap").hidden = $("age").value !== "0";
-    $("transferWrap").hidden = $("arrems").value !== "1";
-    $("conditions").hidden = $("histState").value !== "0";
-    const out = $("result");
-    out.replaceChildren();
-    if ($("age").value === "") {
-      out.append(el("h2", null, "Enter the patient's age to get a suggestion"),
-                 el("p", "muted", "Every other field is optional. Empty vital signs are treated as not taken, which the models also learn from."));
-      return;
-    }
-    const r = Triage.predict(bundle, readForm()), names = bundle.meta.level_names;
 
+  // ---------------------------------------------------------------- Assess: wizard and result
+  function go(to) {
+    if (to > 0 && $("age").value === "") { to = 0; $("ageError").hidden = false; }
+    step = to;
+    const done = step === STEPS.length;
+    $("intake").hidden = done;
+    $("resultView").hidden = !done;
+    for (const panel of document.querySelectorAll("[data-step]")) panel.hidden = Number(panel.dataset.step) !== step;
+    $("stepper").replaceChildren(...STEPS.map((name, i) => {
+      const li = el("li", i < step ? "done" : i === step ? "now" : ""), b = el("button");
+      b.type = "button";
+      b.addEventListener("click", () => go(i));
+      return add(li, add(b, el("i", null, i < step ? "✓" : String(i + 1)), document.createTextNode(name)));
+    }));
+    $("back").style.visibility = step === 0 ? "hidden" : "visible";
+    $("next").textContent = step === STEPS.length - 1 ? "See result" : "Continue";
+    if (done) showResult();
+    window.scrollTo(0, 0);
+  }
+  function showResult() {
+    const r = Triage.predict(bundle, readForm()), names = bundle.meta.level_names, out = $("result");
+    const age = $("age").value, reason = $("rfv1").value ? bundle.rfv[$("rfv1").value] : "reason not recorded";
+
+    const left = card();
+    left.append(el("h3", null, `${age} years · ${$("sex").value === "1" ? "female" : "male"} · ${reason}`));
     const verdict = el("div", "verdict");
     verdict.style.setProperty("--lv", `var(--l${r.level})`);
     verdict.append(el("h3", null, "Suggested triage level"),
@@ -401,34 +498,29 @@
     verdict.append(el("p", "small muted", r.level === r.mostLikely
       ? `Also the most likely level (${pct(r.proba[r.level - 1], 0)}).`
       : `Most likely level is ${r.mostLikely} · ${names[r.mostLikely]} (${pct(r.proba[r.mostLikely - 1], 0)}). The suggestion is more urgent because under-triage is counted as ${bundle.meta.under_weight} times worse than over-triage.`));
-    out.append(verdict);
+    left.append(verdict, el("h3", null, "Probability of each level"),
+      barList(r.proba.map((p, i) => ({ label: `${i + 1} · ${names[i + 1]}`, value: p, text: pct(p, 0), color: `var(--l${i + 1})` })), 0, 1));
 
-    out.append(add(el("div", "stack"), el("h3", null, "Probability of each level"),
-      barList(r.proba.map((p, i) => ({ label: `${i + 1} · ${names[i + 1]}`, value: p, text: pct(p, 0), color: `var(--l${i + 1})` })), 0, 1)));
-
+    const right = card("Outcome risk");
     const risks = el("div", "risks");
     for (const [key, title, what] of [["critical", "Critical outcome", "ICU, operating room, cath lab or death"], ["admitted", "Hospital admission", "admission, observation or transfer"]]) {
       const below = Math.max(0, Math.min(99, bundle.meta.risk_percentiles[key].filter((q) => q < r[key]).length - 1));
-      risks.append(add(el("div", "risk"), el("h3", null, title), el("div", "num", pct(r[key])),
+      risks.append(add(el("div", "risk"), el("h3", null, title), el("div", "big", pct(r[key])),
         barList([{ label: "", value: below, text: "" }], 0, 100, ["0px", "0px"]),
         el("p", "small muted", `Higher than ${below}% of visits. Average ${pct(bundle.meta.base_rates[key])}. Counts ${what}.`)));
     }
-    out.append(risks);
-
+    right.append(risks);
     const moved = Object.entries(r.why.critical.contrib).filter(([, c]) => Math.abs(c) >= 0.1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-    const why = add(el("div", "stack"), el("h3", null, "What moved the critical-outcome risk"));
-    for (const [title, cls, keep] of [["Raises it", "up", (c) => c > 0], ["Lowers it", "down", (c) => c < 0]]) {
+    for (const [title, cls, keep] of [["Raises the critical-outcome risk", "up", (c) => c > 0], ["Lowers it", "down", (c) => c < 0]]) {
       const hits = moved.filter(([, c]) => keep(c)).slice(0, 4);
-      if (hits.length) why.append(add(el("div", "chips"), el("span", "muted", title), ...hits.map(([name]) => el("span", "chip " + cls, inputName(name)))));
+      if (hits.length) right.append(add(el("div", "stack"), el("h3", null, title), add(el("div", "chips"), ...hits.map(([name]) => el("span", "chip " + cls, inputName(name))))));
     }
-    if (why.children.length > 1) out.append(why);
-
     const f = r.features, flags = el("div", "chips");
     for (const [on, text] of [[f.DANGER_HR === 1, "Heart rate above the limit for this age"], [f.DANGER_RR === 1, "Respiratory rate above the limit for this age"],
                               [f.DANGER_SPO2 === 1, "Oxygen saturation below 92%"], [f.SHOCK_INDEX > 1, "Shock index above 1"],
-                              [f.PULSE_DOPPLER === 1, "Pulse by Doppler only"]]) if (on) flags.append(el("span", "chip flag", text));
-    if (flags.children.length) out.append(add(el("div", "stack"), el("h3", null, "Danger-zone signs"), flags));
-    out.append(el("p", "small muted", "A suggestion supports the triage nurse and never replaces the nurse's judgement."));
+                              [f.PULSE_DOPPLER === 1, "Pulse by Doppler only"]]) if (on) flags.append(el("span", "chip up", text));
+    if (flags.children.length) right.append(add(el("div", "stack"), el("h3", null, "Danger-zone signs"), flags));
+    out.replaceChildren(left, right);
   }
 
   // ---------------------------------------------------------------- Performance
@@ -446,24 +538,24 @@
     const scores = [["nurse triage level", "Nurse's triage level"], ["triage model, predicted level (5 values)", "Model copying the nurse"],
                     ["outcome model", "Outcome model"], ["outcome model + nurse level", "Outcome model + nurse's level"]];
     const ranking = card("Who ranks patients best by what happened to them", "AUC from 0.5 (chance) to 1.0 (perfect). The thin line with end marks is the 95% interval.");
-    const pane = el("div"), toggle = el("div", "row");
+    const pane = el("div"), toggle = el("div", "seg");
     const draw = (o) => {
-      pane.replaceChildren(barList(scores.map(([key, label], i) => { const [e, lo, hi] = ci(auc(key, o)); return { label, value: e, lo, hi, text: e.toFixed(3), color: i >= 2 ? "var(--accent)" : "var(--muted)" }; }), 0.5, 1, ["190px", "48px"]));
+      pane.replaceChildren(barList(scores.map(([key, label], i) => { const [e, lo, hi] = ci(auc(key, o)); return { label, value: e, lo, hi, text: e.toFixed(3), color: i >= 2 ? "var(--accent)" : "#aab2c0" }; }), 0.5, 1, ["200px", "48px"]));
       for (const b of toggle.children) b.setAttribute("aria-pressed", String(b.dataset.o === o));
     };
     for (const [o, label] of [["critical", "Critical outcome"], ["admitted", "Hospital admission"]]) { const b = el("button", null, label); b.type = "button"; b.dataset.o = o; b.addEventListener("click", () => draw(o)); toggle.append(b); }
-    v.append(add(ranking, toggle, pane));
+    v.append(add(ranking, add(el("div"), toggle), pane));
     draw("critical");
 
     const agree = card("Agreement with the triage nurse", "Under-triage means the model is less urgent than the nurse. The cost-sensitive rule trades over-triage for less under-triage.");
     agree.append(table(["Decision", "Weighted kappa", "Under-triage", "Over-triage", "Level 1 found", "Level 1-2 kept as 1-2"],
       res.performance.filter((r) => r["model and decision"].startsWith(m.model)).map((r) =>
-        [r["model and decision"].replace(m.model + ", ", "").replace(/^./, (c) => c.toUpperCase()), score(r.weighted_kappa), rate(r.undertriage), rate(r.overtriage), rate(r.recall_L1), rate(r.high_acuity_sensitivity)])));
+        [capital(r["model and decision"].replace(m.model + ", ", "")), score(r.weighted_kappa), rate(r.undertriage), rate(r.overtriage), rate(r.recall_L1), rate(r.high_acuity_sensitivity)])));
     v.append(agree);
 
     const years = card("Year by year", "Each point trains on every earlier year and tests on that year.");
     years.append(lineChart([{ name: "Critical-outcome AUC", color: "var(--accent)", points: res.temporal.map((r) => [r["test year"], r["critical AUC"]]) },
-                            { name: "Admission AUC", color: "var(--l5)", points: res.temporal.map((r) => [r["test year"], r["admitted AUC"]]) }], 0.7, 0.9, (x) => x.toFixed(2)));
+                            { name: "Admission AUC", color: "#1f9d8a", points: res.temporal.map((r) => [r["test year"], r["admitted AUC"]]) }], 0.7, 0.9, (x) => x.toFixed(2)));
     const drivers = card("What drives the critical-outcome risk", "Share of total attribution (mean absolute SHAP value), top ten inputs.");
     const top = res.attribution.slice(0, 10);
     drivers.append(barList(top.map((r) => ({ label: inputName(r.feature), value: r["critical outcome"], text: r["critical outcome"].toFixed(1) + "%" })), 0, top[0]["critical outcome"], ["170px", "52px"]));
@@ -471,7 +563,7 @@
 
     const groups = card("By patient group", "Payer and race or ethnicity are never model inputs. Triage columns use the cost-sensitive level.");
     groups.append(table(["Group", "Visits", "Critical AUC", "Admission AUC", "Under-triage", "Over-triage"],
-      res.fairness.map((r) => [r.group.replace(/^./, (c) => c.toUpperCase()), r.visits.toLocaleString(), r["critical AUC"].toFixed(3), r["admission AUC"].toFixed(3), pct(r.undertriage, 1), pct(r.overtriage, 1)])));
+      res.fairness.map((r) => [capital(r.group), r.visits.toLocaleString(), r["critical AUC"].toFixed(3), r["admission AUC"].toFixed(3), pct(r.undertriage, 1), pct(r.overtriage, 1)])));
     v.append(groups);
 
     const cal = card("Are the risks the right size?", "Observed rate divided by predicted risk on all 2022 visits. 1.00 is perfect; above 1 means the risk runs low.");
@@ -492,14 +584,14 @@
       kpi("Level 3-5 patients", low.toLocaleString(), `${pct(missed / low, 1)} of them had a critical outcome`)));
 
     const pick = card("Choose how many alerts to accept", "Cut-offs were fixed on 2015-2021 and applied unchanged to 2022.");
-    const toggle = el("div", "row"), pane = el("div", "stack");
+    const toggle = el("div", "seg"), pane = el("div", "stack");
     const draw = (i) => {
       const r = res.alerts[i], [n] = ci(r["alerts per 100 Level 3-5 patients"]), caught = ci(r["critical patients caught"]), precise = ci(r["alerts that are critical"]);
       const per200 = 200 * missed / low, flagged = Math.round(2 * n), hit = Math.round(per200 * caught[0]), miss = Math.round(per200) - hit;
       const dots = el("div", "dots");
       for (let d = 0; d < 200; d++) dots.append(el("div", "dot" + (d < hit ? " caught" : d < flagged ? " flagged" : d >= 200 - miss ? " missed" : "")));
       const legend = el("div", "legend");
-      for (const [c, text] of [["var(--l1)", "Flagged and critical"], ["var(--l2)", "Flagged, not critical"], ["var(--line)", "Not flagged"]]) { const k = el("span", "key"), sw = el("i"); sw.style.setProperty("--c", c); legend.append(add(k, sw, document.createTextNode(text))); }
+      for (const [c, text] of [["var(--l1)", "Flagged and critical"], ["#f0a23c", "Flagged, not critical"], ["var(--sunken)", "Not flagged"]]) { const k = el("span", "key"), sw = el("i"); sw.style.setProperty("--c", c); legend.append(add(k, sw, document.createTextNode(text))); }
       legend.append(el("span", null, "Red ring: critical but not flagged"));
       pane.replaceChildren(
         add(el("div", "kpis"), kpi("Alerts per 100 patients", n.toFixed(1), "Level 3-5 patients sent for a second look"),
@@ -509,15 +601,15 @@
       for (const b of toggle.children) b.setAttribute("aria-pressed", String(b.dataset.i === String(i)));
     };
     res.alerts.forEach((r, i) => { const b = el("button", null, `About ${Math.round(ci(r["alerts per 100 Level 3-5 patients"])[0])} in 100`); b.type = "button"; b.dataset.i = i; b.addEventListener("click", () => draw(i)); toggle.append(b); });
-    v.append(add(pick, toggle, pane));
+    v.append(add(pick, add(el("div"), toggle), pane));
     draw(1);
 
     const age = card("The same alert by age", "One cut-off for everyone. Older patients are flagged most often because they hold most of the missed critical cases.");
     age.append(table(["Age", "Level 3-5 patients", "Critical among them", "Alerts per 100", "Critical caught", "Alerts that are critical"],
-      res.alerts_by_age.map((r) => [r.age.replace(/^./, (c) => c.toUpperCase()), r["Level 3-5 patients"].toLocaleString(), r["critical among them"], r["alerts per 100 patients"].toFixed(1), pct(r["critical patients caught"], 0), pct(r["alerts that are critical"], 0)])));
+      res.alerts_by_age.map((r) => [capital(r.age), r["Level 3-5 patients"].toLocaleString(), r["critical among them"], r["alerts per 100 patients"].toFixed(1), pct(r["critical patients caught"], 0), pct(r["alerts that are critical"], 0)])));
     const policy = card("Should the cut-off depend on age?", "Tested and not adopted. For the same number of alerts, one cut-off catches the most critical patients.");
     policy.append(table(["Policy", "Alerts per 100", "Critical caught", "Caught, 65 and over"],
-      res.alert_policies.map((r) => [r["alert policy"].replace(/^./, (c) => c.toUpperCase()), r["alerts per 100 patients"].toFixed(1), pct(r["critical patients caught"], 0), pct(r["caught, 65 and over"], 0)])));
+      res.alert_policies.map((r) => [capital(r["alert policy"]), r["alerts per 100 patients"].toFixed(1), pct(r["critical patients caught"], 0), pct(r["caught, 65 and over"], 0)])));
     v.append(age, policy);
 
     const dca = card("Is acting on the model worth it?", "Net benefit per 1,000 patients: critical patients correctly acted on, minus unnecessary actions weighted by how much risk justifies acting. Higher is better.");
@@ -552,7 +644,7 @@
 
     const cohort = card("The data, year by year", "Critical outcomes became more common from 2020, which is why the critical-outcome risk runs low in recent years.");
     cohort.append(lineChart([{ name: "Critical outcome, % of visits", color: "var(--l1)", points: res.cohort.map((r) => [r.YEAR, r["critical_% (all visits)"]]) },
-                             { name: "Level 1-2, % of triaged visits", color: "var(--l2)", points: res.cohort.map((r) => [r.YEAR, r["L1_%"] + r["L2_%"]]) }], 0, 20, (x) => x.toFixed(0) + "%"));
+                             { name: "Level 1-2, % of triaged visits", color: "var(--accent)", points: res.cohort.map((r) => [r.YEAR, r["L1_%"] + r["L2_%"]]) }], 0, 20, (x) => x.toFixed(0) + "%"));
     v.append(cohort);
 
     const limits = card("Limits to keep in mind");
@@ -581,25 +673,25 @@
   }
   window.addEventListener("hashchange", route);
   route();
+  $("intake").hidden = true;
 
-  fillStaticOptions();
   fetch("model.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((data) => {
     bundle = data;
-    fillReasons();
-    fillConditions();
-    $("intake").addEventListener("input", () => {
-      for (const b of document.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", "false");
-      update();
-    });
-    for (const b of document.querySelectorAll("[data-sample]")) b.addEventListener("click", () => loadSample(b.dataset.sample));
+    buildSegments(); buildClock(); buildConditions(); buildCommon(); buildCombo("rfv1"); buildCombo("rfv2");
+    $("intake").addEventListener("input", sync);
     $("intake").addEventListener("submit", (e) => e.preventDefault());
-    renderPerformance();
-    renderAlert();
-    renderAbout();
-    loadSample("chest");
+    $("next").addEventListener("click", () => go(step + 1));
+    $("back").addEventListener("click", () => go(step - 1));
+    $("edit").addEventListener("click", () => go(0));
+    $("fresh").addEventListener("click", () => { loadSample("clear"); go(0); });
+    for (const b of document.querySelectorAll("[data-sample]")) b.addEventListener("click", () => { loadSample(b.dataset.sample); go(STEPS.length); });
+    renderPerformance(); renderAlert(); renderAbout();
+    $("loading").hidden = true;
+    loadSample("clear");
+    go(0);
   }).catch((e) => {
     console.error(e);
-    $("result").replaceChildren(el("p", "muted", "The models could not be loaded. Reload the page to try again."));
+    $("loading").textContent = "The models could not be loaded. Reload the page to try again.";
   });
 })();
 </script>
