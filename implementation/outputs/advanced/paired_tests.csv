@@ -1,0 +1,4 @@
+compared with XGBoost (most likely level),McNemar: only baseline right / only this right,McNemar p,change in under-triage,change in macro-F1
+XGBoost cost-sensitive (under-triage x1.75),194 / 216,0.3,-0.107 (-0.120 to -0.094),-0.000 (-0.027 to +0.029)
+Ordinal XGBoost (Frank & Hall),192 / 163,0.137,+0.002 (-0.011 to +0.016),-0.009 (-0.045 to +0.025)
+Ordinal + cost-sensitive (x1.75),237 / 244,0.784,-0.106 (-0.120 to -0.091),-0.018 (-0.055 to +0.017)

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Large duplicate of ed2022_sas.csv in SAS format (74 MB)
+*.sas7bdat
+
+# Local editor / tool settings
+.c*/
+.vscode/
+.idea/
+
+# Office lock files and OS clutter
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Downloaded CDC files and derived caches (python -m triage.data rebuilds them)
+data/raw/
+data/*.csv.gz
