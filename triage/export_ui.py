@@ -105,8 +105,12 @@ def results() -> dict:
     """The headline numbers the UI shows, read from the analysis outputs."""
     a = train.OUT / "analysis"
     rows = lambda name: json.loads(pd.read_csv(a / name).to_json(orient="records"))
-    return {"performance": rows("test_metrics_with_ci.csv"), "outcomes": rows("outcome_auc.csv"),
-            "alerts": rows("second_look_alert.csv"), "outcome_calibration": rows("outcome_calibration.csv")}
+    tables = {"performance": "test_metrics_with_ci", "outcomes": "outcome_auc", "alerts": "second_look_alert",
+              "alerts_by_age": "second_look_alert_by_age", "alert_policies": "second_look_alert_policies",
+              "outcome_calibration": "outcome_calibration", "decision_curve": "decision_curve", "fairness": "fairness",
+              "temporal": "temporal_validation", "attribution": "attribution", "cohort": "cohort_by_year",
+              "high_acuity": "high_acuity_ranking", "ablation": "ablation"}
+    return {key: rows(f"{name}.csv") for key, name in tables.items()}
 
 
 def main() -> None:
