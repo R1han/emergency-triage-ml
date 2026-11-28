@@ -30,12 +30,14 @@ UNDER_WEIGHTS = [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
 OVERTRIAGE_LIMIT = 0.35     # ACS Committee on Trauma: over-triage of 25-35% is acceptable to keep under-triage low
 
 
-def load():
-    """Labelled visits of all years: raw rows, features, level 0..4, hospital id, development mask."""
+def load(labelled_only: bool = True):
+    """Visits of all years: raw rows, features, level 0..4 (-1 = no level recorded), hospital id, development mask.
+
+    The triage-level task needs a recorded level; the outcome task does not, so it passes labelled_only=False."""
     pooled = data.load_pooled()
-    lab = pooled[ft.labelled(pooled)].reset_index(drop=True)
-    y0 = lab[ft.TARGET].astype(int).to_numpy() - 1
-    return lab, ft.build_features(lab), y0, ft.hospital_id(lab).to_numpy(), (lab["YEAR"] < data.TEST_YEAR).to_numpy()
+    d = (pooled[ft.labelled(pooled)] if labelled_only else pooled).reset_index(drop=True)
+    y0 = np.where(ft.labelled(d), d[ft.TARGET].astype(int) - 1, -1)
+    return d, ft.build_features(d), y0, ft.hospital_id(d).to_numpy(), (d["YEAR"] < data.TEST_YEAR).to_numpy()
 
 
 def hospital_folds(X, y, hospitals, n_splits: int = N_SPLITS) -> list:

@@ -15,6 +15,12 @@ for (const c of cases) {
   const diffs = [...got.proba.map((p, i) => Math.abs(p - c.proba[i])), Math.abs(got.critical - c.critical), Math.abs(got.admitted - c.admitted)];
   worst = Math.max(worst, ...diffs);
   assert.strictEqual(got.level, c.level, `level differs for ${JSON.stringify(c.raw)}`);
+  // the "why" breakdown must add up to the risk it explains
+  for (const key of ["critical", "admitted"]) {
+    const total = got.why[key].base + Object.values(got.why[key].contrib).reduce((a, b) => a + b, 0);
+    const logit = Math.log(got[key] / (1 - got[key]));
+    assert.ok(Math.abs(total - logit) < 0.01, `${key} factors sum to ${total}, risk log-odds is ${logit}`);
+  }
 }
 assert.ok(worst < 1e-4, `largest probability difference ${worst}`);
 console.log(`${cases.length} visits match Python (largest probability difference ${worst.toExponential(1)})`);

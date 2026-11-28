@@ -1,11 +1,17 @@
-outcome,events,score,AUC,average precision,AUC difference vs nurse
-critical,415,nurse triage level,0.763 (0.738 to 0.791),0.130 (0.104 to 0.157),-
-critical,415,"triage model, predicted level (5 values)",0.684 (0.664 to 0.706),0.107 (0.083 to 0.136),-0.079 (-0.102 to -0.057)
-critical,415,"triage model, expected level (continuous)",0.786 (0.765 to 0.807),0.204 (0.165 to 0.247),+0.023 (-0.004 to +0.048)
-critical,415,outcome model (arrival data),0.814 (0.788 to 0.842),0.222 (0.178 to 0.273),+0.052 (+0.024 to +0.080)
-critical,415,outcome model + nurse level,0.842 (0.820 to 0.867),0.257 (0.211 to 0.311),+0.079 (+0.060 to +0.098)
-admitted,1510,nurse triage level,0.730 (0.715 to 0.745),0.277 (0.244 to 0.308),-
-admitted,1510,"triage model, predicted level (5 values)",0.670 (0.658 to 0.681),0.244 (0.217 to 0.271),-0.060 (-0.075 to -0.044)
-admitted,1510,"triage model, expected level (continuous)",0.779 (0.767 to 0.792),0.364 (0.328 to 0.400),+0.050 (+0.033 to +0.067)
-admitted,1510,outcome model (arrival data),0.825 (0.813 to 0.838),0.486 (0.444 to 0.524),+0.095 (+0.078 to +0.112)
-admitted,1510,outcome model + nurse level,0.844 (0.833 to 0.856),0.512 (0.472 to 0.551),+0.114 (+0.101 to +0.129)
+outcome,visits,events,score,AUC,average precision,AUC difference vs nurse
+critical,2022 with a triage level,415,nurse triage level,0.763 (0.738 to 0.791),0.130 (0.104 to 0.157),-
+critical,2022 with a triage level,415,"triage model, predicted level (5 values)",0.702 (0.680 to 0.725),0.123 (0.095 to 0.153),-0.061 (-0.088 to -0.035)
+critical,2022 with a triage level,415,"triage model, expected level (continuous)",0.797 (0.774 to 0.818),0.215 (0.175 to 0.260),+0.034 (+0.005 to +0.060)
+critical,2022 with a triage level,415,outcome model without medical history,0.826 (0.803 to 0.852),0.237 (0.188 to 0.294),+0.064 (+0.038 to +0.091)
+critical,2022 with a triage level,415,outcome model trained only on visits with a triage level,0.835 (0.812 to 0.859),0.241 (0.192 to 0.296),+0.072 (+0.045 to +0.100)
+critical,2022 with a triage level,415,outcome model,0.838 (0.816 to 0.862),0.250 (0.199 to 0.303),+0.076 (+0.049 to +0.103)
+critical,2022 with a triage level,415,outcome model + nurse level,0.858 (0.838 to 0.880),0.271 (0.222 to 0.324),+0.095 (+0.074 to +0.115)
+critical,all 2022 visits,600,outcome model,0.849 (0.830 to 0.868),0.268 (0.226 to 0.313),-
+admitted,2022 with a triage level,1510,nurse triage level,0.730 (0.715 to 0.745),0.277 (0.244 to 0.308),-
+admitted,2022 with a triage level,1510,"triage model, predicted level (5 values)",0.683 (0.671 to 0.693),0.258 (0.230 to 0.286),-0.047 (-0.062 to -0.031)
+admitted,2022 with a triage level,1510,"triage model, expected level (continuous)",0.791 (0.778 to 0.804),0.387 (0.348 to 0.427),+0.062 (+0.045 to +0.079)
+admitted,2022 with a triage level,1510,outcome model without medical history,0.825 (0.813 to 0.838),0.485 (0.446 to 0.525),+0.096 (+0.079 to +0.112)
+admitted,2022 with a triage level,1510,outcome model trained only on visits with a triage level,0.841 (0.829 to 0.854),0.520 (0.476 to 0.561),+0.112 (+0.095 to +0.129)
+admitted,2022 with a triage level,1510,outcome model,0.841 (0.829 to 0.854),0.520 (0.477 to 0.561),+0.111 (+0.096 to +0.127)
+admitted,2022 with a triage level,1510,outcome model + nurse level,0.856 (0.844 to 0.868),0.540 (0.497 to 0.582),+0.126 (+0.113 to +0.141)
+admitted,all 2022 visits,2320,outcome model,0.834 (0.822 to 0.846),0.510 (0.473 to 0.544),-

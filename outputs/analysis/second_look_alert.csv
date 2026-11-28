@@ -1,0 +1,4 @@
+planned alert rate,risk cut-off,alerts per 100 Level 3-5 patients,critical patients caught,alerts that are critical,alerts per critical patient found
+5%,5.6%,5.8 (5.0 to 6.5),0.324 (0.248 to 0.406),0.123 (0.081 to 0.170),8.133333333333333
+10%,3.5%,11.7 (10.5 to 12.9),0.503 (0.413 to 0.592),0.093 (0.064 to 0.124),10.698924731182796
+20%,1.9%,23.6 (21.9 to 25.4),0.746 (0.672 to 0.817),0.069 (0.050 to 0.089),14.492753623188404

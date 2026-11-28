@@ -1,0 +1,13 @@
+{
+  "model": "XGBoost",
+  "best_params": {
+    "critical": {
+      "max_depth": 4,
+      "learning_rate": 0.1
+    },
+    "admitted": {
+      "max_depth": 6,
+      "learning_rate": 0.1
+    }
+  }
+}

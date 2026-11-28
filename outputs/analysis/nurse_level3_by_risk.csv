@@ -1,4 +1,4 @@
 admission risk (model),visits,admitted_pct,critical_pct
-lowest third,1780,3.8,0.7
-middle third,1780,10.8,2.1
-highest third,1780,29.7,6.7
+lowest third,1780,3.5,0.7
+middle third,1780,9.8,1.9
+highest third,1780,31.0,7.0

@@ -31,80 +31,110 @@ Agreement with the triage nurse. Under-triage = model less urgent than the nurse
 
 | model and decision | macro_f1 | weighted_kappa | undertriage | overtriage | recall_L1 | high_acuity_sensitivity |
 |---|---|---|---|---|---|---|
-| Logistic Regression, most likely level | 0.361 (0.337 to 0.388) | 0.442 (0.417 to 0.466) | 0.234 (0.214 to 0.254) | 0.161 (0.145 to 0.178) | 0.094 (0.041 to 0.163) | 0.224 (0.202 to 0.249) |
-| Random Forest, most likely level | 0.309 (0.289 to 0.332) | 0.372 (0.346 to 0.397) | 0.247 (0.228 to 0.268) | 0.164 (0.148 to 0.181) | 0.058 (0.019 to 0.115) | 0.112 (0.097 to 0.130) |
-| XGBoost, most likely level | 0.383 (0.358 to 0.409) | 0.455 (0.430 to 0.480) | 0.231 (0.213 to 0.251) | 0.162 (0.146 to 0.180) | 0.122 (0.063 to 0.201) | 0.257 (0.233 to 0.282) |
-| Neural Network (MLP), most likely level | 0.388 (0.362 to 0.414) | 0.473 (0.449 to 0.497) | 0.235 (0.218 to 0.254) | 0.156 (0.140 to 0.173) | 0.122 (0.061 to 0.205) | 0.287 (0.263 to 0.314) |
-| XGBoost, cost-sensitive (under-triage x2) | 0.358 (0.334 to 0.381) | 0.402 (0.376 to 0.425) | 0.133 (0.119 to 0.149) | 0.281 (0.260 to 0.303) | 0.137 (0.076 to 0.217) | 0.439 (0.408 to 0.470) |
+| Logistic Regression, most likely level | 0.365 (0.341 to 0.392) | 0.452 (0.428 to 0.476) | 0.230 (0.211 to 0.250) | 0.162 (0.146 to 0.180) | 0.086 (0.037 to 0.150) | 0.247 (0.223 to 0.274) |
+| Random Forest, most likely level | 0.298 (0.280 to 0.321) | 0.368 (0.344 to 0.395) | 0.246 (0.226 to 0.268) | 0.164 (0.148 to 0.182) | 0.050 (0.015 to 0.104) | 0.097 (0.082 to 0.115) |
+| XGBoost, most likely level | 0.378 (0.354 to 0.405) | 0.463 (0.436 to 0.488) | 0.231 (0.212 to 0.251) | 0.161 (0.145 to 0.179) | 0.101 (0.042 to 0.174) | 0.268 (0.243 to 0.295) |
+| Neural Network (MLP), most likely level | 0.380 (0.356 to 0.405) | 0.466 (0.439 to 0.492) | 0.224 (0.206 to 0.244) | 0.167 (0.152 to 0.184) | 0.094 (0.041 to 0.163) | 0.288 (0.263 to 0.314) |
+| XGBoost, cost-sensitive (under-triage x2) | 0.357 (0.336 to 0.381) | 0.410 (0.384 to 0.434) | 0.130 (0.116 to 0.145) | 0.281 (0.259 to 0.303) | 0.122 (0.065 to 0.196) | 0.451 (0.419 to 0.480) |
 
 Effect of the cost-sensitive rule on the same visits (weight 2, chosen on development data as the lowest under-triage with over-triage within 35%):
 
 | metric | change with the cost-sensitive rule |
 |---|---|
-| macro_f1 | -0.025 (-0.038 to -0.010) |
-| weighted_kappa | -0.054 (-0.068 to -0.038) |
-| undertriage | -0.098 (-0.107 to -0.091) |
-| overtriage | +0.119 (+0.109 to +0.128) |
-| recall_L1 | +0.014 (+0.000 to +0.036) |
-| high_acuity_sensitivity | +0.182 (+0.163 to +0.201) |
+| macro_f1 | -0.021 (-0.036 to -0.008) |
+| weighted_kappa | -0.053 (-0.068 to -0.037) |
+| undertriage | -0.101 (-0.109 to -0.093) |
+| overtriage | +0.119 (+0.111 to +0.128) |
+| recall_L1 | +0.022 (+0.000 to +0.049) |
+| high_acuity_sensitivity | +0.183 (+0.163 to +0.203) |
 
 Survey-weighted (PATWT) national estimates:
 
 | decision | macro_f1 | weighted_kappa | undertriage | overtriage | recall_L1 | high_acuity_sensitivity |
 |---|---|---|---|---|---|---|
-| most likely level | 0.384 | 0.483 | 0.221 | 0.162 | 0.083 | 0.249 |
-| cost-sensitive (under-triage x2) | 0.350 | 0.417 | 0.128 | 0.287 | 0.095 | 0.450 |
+| most likely level | 0.384 | 0.490 | 0.219 | 0.160 | 0.082 | 0.263 |
+| cost-sensitive (under-triage x2) | 0.353 | 0.419 | 0.125 | 0.286 | 0.101 | 0.450 |
 
 ## 3 Calibration
 
 | data | log_loss | rps | ece |
 |---|---|---|---|
-| development (out-of-fold) | 0.980 | 0.081 | 0.010 |
-| test 2022 | 0.933 | 0.076 | 0.007 |
+| development (out-of-fold) | 0.977 | 0.081 | 0.012 |
+| test 2022 | 0.929 | 0.076 | 0.008 |
 
 | level | mean predicted probability | observed frequency |
 |---|---|---|
-| 1 Immediate | 0.013 | 0.014 |
-| 2 Emergent | 0.144 | 0.156 |
-| 3 Urgent | 0.502 | 0.523 |
-| 4 Semi-urgent | 0.296 | 0.277 |
-| 5 Non-urgent | 0.045 | 0.030 |
+| 1 Immediate | 0.012 | 0.014 |
+| 2 Emergent | 0.145 | 0.156 |
+| 3 Urgent | 0.503 | 0.523 |
+| 4 Semi-urgent | 0.295 | 0.277 |
+| 5 Non-urgent | 0.046 | 0.030 |
 
 ## 4 Outcomes
 
-Critical = critical care unit, operating room, cath lab, or death. Admitted = admission, observation unit or transfer. Outcome models are trained on 2015-2021 with the same arrival features and tested on 2022.
+Critical = critical care unit, operating room, cath lab, or death. Admitted = admission, observation unit or transfer. Outcome models are trained on all 128,076 development visits, with or without a triage level, and tested on 2022.
 
-| outcome | events | score | AUC | average precision | AUC difference vs nurse |
+| outcome | visits | events | score | AUC | average precision | AUC difference vs nurse |
+|---|---|---|---|---|---|---|
+| critical | 2022 with a triage level | 415 | nurse triage level | 0.763 (0.738 to 0.791) | 0.130 (0.104 to 0.157) | - |
+| critical | 2022 with a triage level | 415 | triage model, predicted level (5 values) | 0.702 (0.680 to 0.725) | 0.123 (0.095 to 0.153) | -0.061 (-0.088 to -0.035) |
+| critical | 2022 with a triage level | 415 | triage model, expected level (continuous) | 0.797 (0.774 to 0.818) | 0.215 (0.175 to 0.260) | +0.034 (+0.005 to +0.060) |
+| critical | 2022 with a triage level | 415 | outcome model without medical history | 0.826 (0.803 to 0.852) | 0.237 (0.188 to 0.294) | +0.064 (+0.038 to +0.091) |
+| critical | 2022 with a triage level | 415 | outcome model trained only on visits with a triage level | 0.835 (0.812 to 0.859) | 0.241 (0.192 to 0.296) | +0.072 (+0.045 to +0.100) |
+| critical | 2022 with a triage level | 415 | outcome model | 0.838 (0.816 to 0.862) | 0.250 (0.199 to 0.303) | +0.076 (+0.049 to +0.103) |
+| critical | 2022 with a triage level | 415 | outcome model + nurse level | 0.858 (0.838 to 0.880) | 0.271 (0.222 to 0.324) | +0.095 (+0.074 to +0.115) |
+| critical | all 2022 visits | 600 | outcome model | 0.849 (0.830 to 0.868) | 0.268 (0.226 to 0.313) | - |
+| admitted | 2022 with a triage level | 1510 | nurse triage level | 0.730 (0.715 to 0.745) | 0.277 (0.244 to 0.308) | - |
+| admitted | 2022 with a triage level | 1510 | triage model, predicted level (5 values) | 0.683 (0.671 to 0.693) | 0.258 (0.230 to 0.286) | -0.047 (-0.062 to -0.031) |
+| admitted | 2022 with a triage level | 1510 | triage model, expected level (continuous) | 0.791 (0.778 to 0.804) | 0.387 (0.348 to 0.427) | +0.062 (+0.045 to +0.079) |
+| admitted | 2022 with a triage level | 1510 | outcome model without medical history | 0.825 (0.813 to 0.838) | 0.485 (0.446 to 0.525) | +0.096 (+0.079 to +0.112) |
+| admitted | 2022 with a triage level | 1510 | outcome model trained only on visits with a triage level | 0.841 (0.829 to 0.854) | 0.520 (0.476 to 0.561) | +0.112 (+0.095 to +0.129) |
+| admitted | 2022 with a triage level | 1510 | outcome model | 0.841 (0.829 to 0.854) | 0.520 (0.477 to 0.561) | +0.111 (+0.096 to +0.127) |
+| admitted | 2022 with a triage level | 1510 | outcome model + nurse level | 0.856 (0.844 to 0.868) | 0.540 (0.497 to 0.582) | +0.126 (+0.113 to +0.141) |
+| admitted | all 2022 visits | 2320 | outcome model | 0.834 (0.822 to 0.846) | 0.510 (0.473 to 0.544) | - |
+
+Calibration of the outcome models on all 2022 visits (slope 1 and intercept 0 are perfect):
+
+| outcome | visits | observed rate | mean predicted risk | observed/expected | calibration slope | calibration intercept | Brier score |
+|---|---|---|---|---|---|---|---|
+| critical | 16025 | 0.037 | 0.031 | 1.223 | 0.893 | -0.042 | 0.032 |
+| admitted | 16025 | 0.145 | 0.138 | 1.052 | 0.929 | -0.019 | 0.094 |
+
+Decision curve, critical outcome: net benefit per 1,000 patients of each way of deciding whom to act on:
+
+| act when risk is at least | flag everyone | nurse Level 1-2 | nurse Level 1-3 | outcome model | outcome model + nurse level |
 |---|---|---|---|---|---|
-| critical | 415 | nurse triage level | 0.763 (0.738 to 0.791) | 0.130 (0.104 to 0.157) | - |
-| critical | 415 | triage model, predicted level (5 values) | 0.684 (0.664 to 0.706) | 0.107 (0.083 to 0.136) | -0.079 (-0.102 to -0.057) |
-| critical | 415 | triage model, expected level (continuous) | 0.786 (0.765 to 0.807) | 0.204 (0.165 to 0.247) | +0.023 (-0.004 to +0.048) |
-| critical | 415 | outcome model (arrival data) | 0.814 (0.788 to 0.842) | 0.222 (0.178 to 0.273) | +0.052 (+0.024 to +0.080) |
-| critical | 415 | outcome model + nurse level | 0.842 (0.820 to 0.867) | 0.257 (0.211 to 0.311) | +0.079 (+0.060 to +0.098) |
-| admitted | 1510 | nurse triage level | 0.730 (0.715 to 0.745) | 0.277 (0.244 to 0.308) | - |
-| admitted | 1510 | triage model, predicted level (5 values) | 0.670 (0.658 to 0.681) | 0.244 (0.217 to 0.271) | -0.060 (-0.075 to -0.044) |
-| admitted | 1510 | triage model, expected level (continuous) | 0.779 (0.767 to 0.792) | 0.364 (0.328 to 0.400) | +0.050 (+0.033 to +0.067) |
-| admitted | 1510 | outcome model (arrival data) | 0.825 (0.813 to 0.838) | 0.486 (0.444 to 0.524) | +0.095 (+0.078 to +0.112) |
-| admitted | 1510 | outcome model + nurse level | 0.844 (0.833 to 0.856) | 0.512 (0.472 to 0.551) | +0.114 (+0.101 to +0.129) |
+| 2% | 21.080 | 19.526 | 25.845 | 27.700 | 28.136 |
+| 5% | -9.833 | 14.778 | 4.775 | 16.449 | 17.929 |
+| 10% | -65.935 | 6.161 | -33.463 | 10.200 | 11.169 |
+| 20% | -199.177 | -14.304 | -124.277 | 4.286 | 5.633 |
+
+Second-look alert. Of the 415 patients with a critical outcome in 2022, 185 were given Level 3-5 by the nurse. The alert flags Level 3-5 patients whose risk (outcome model + nurse level) passes a cut-off fixed on development data:
+
+| planned alert rate | risk cut-off | alerts per 100 Level 3-5 patients | critical patients caught | alerts that are critical | alerts per critical patient found |
+|---|---|---|---|---|---|
+| 5% | 5.6% | 5.8 (5.0 to 6.5) | 0.324 (0.248 to 0.406) | 0.123 (0.081 to 0.170) | 8.133 |
+| 10% | 3.5% | 11.7 (10.5 to 12.9) | 0.503 (0.413 to 0.592) | 0.093 (0.064 to 0.124) | 10.699 |
+| 20% | 1.9% | 23.6 (21.9 to 25.4) | 0.746 (0.672 to 0.817) | 0.069 (0.050 to 0.089) | 14.493 |
 
 Outcome-based under-triage (share of patients with the outcome who were given Level 3-5):
 
 | outcome | patients | triaged by | given Level 3-5 |
 |---|---|---|---|
 | critical | 415 | nurse | 0.446 (0.382 to 0.511) |
-| critical | 415 | model, most likely level | 0.737 (0.688 to 0.788) |
-| critical | 415 | model, cost-sensitive (under-triage x2) | 0.581 (0.530 to 0.634) |
+| critical | 415 | model, most likely level | 0.716 (0.662 to 0.775) |
+| critical | 415 | model, cost-sensitive (under-triage x2) | 0.542 (0.491 to 0.596) |
 | admitted | 1510 | nurse | 0.574 (0.533 to 0.613) |
-| admitted | 1510 | model, most likely level | 0.805 (0.787 to 0.824) |
-| admitted | 1510 | model, cost-sensitive (under-triage x2) | 0.650 (0.626 to 0.674) |
+| admitted | 1510 | model, most likely level | 0.790 (0.768 to 0.811) |
+| admitted | 1510 | model, cost-sensitive (under-triage x2) | 0.623 (0.600 to 0.648) |
 
 Patients the nurse placed at Level 3 in 2022, split by the admission model's risk:
 
 | admission risk (model) | visits | admitted_pct | critical_pct |
 |---|---|---|---|
-| lowest third | 1780 | 3.800 | 0.700 |
-| middle third | 1780 | 10.800 | 2.100 |
-| highest third | 1780 | 29.700 | 6.700 |
+| lowest third | 1780 | 3.500 | 0.700 |
+| middle third | 1780 | 9.800 | 1.900 |
+| highest third | 1780 | 31.000 | 7.000 |
 
 ## 5 Fairness (2022 test set)
 
@@ -112,20 +142,20 @@ Triage columns use the cost-sensitive (under-triage x2) level; admission columns
 
 | group | visits | mean nurse level | mean model level | undertriage | overtriage | high_acuity_sensitivity | admission AUC | admission observed/expected |
 |---|---|---|---|---|---|---|---|---|
-| all | 10207 | 3.154 | 2.990 | 0.133 | 0.281 | 0.439 | 0.825 | 1.075 |
-| age under 18 | 2046 | 3.419 | 3.256 | 0.155 | 0.308 | 0.292 | 0.811 | 1.221 |
-| age 18-64 | 6070 | 3.156 | 2.977 | 0.124 | 0.287 | 0.412 | 0.802 | 1.131 |
-| age 65+ | 2091 | 2.886 | 2.767 | 0.138 | 0.238 | 0.547 | 0.762 | 0.994 |
-| female | 5356 | 3.157 | 2.997 | 0.122 | 0.271 | 0.419 | 0.828 | 1.067 |
-| male | 4851 | 3.150 | 2.982 | 0.145 | 0.293 | 0.458 | 0.820 | 1.084 |
-| non-Hispanic White | 5599 | 3.129 | 2.969 | 0.130 | 0.273 | 0.450 | 0.819 | 1.072 |
-| non-Hispanic Black | 2438 | 3.180 | 2.995 | 0.141 | 0.304 | 0.453 | 0.822 | 1.027 |
-| Hispanic | 1741 | 3.210 | 3.055 | 0.134 | 0.281 | 0.353 | 0.832 | 1.111 |
-| non-Hispanic other | 429 | 3.096 | 2.963 | 0.135 | 0.261 | 0.494 | 0.842 | 1.234 |
-| payer: private | 2519 | 3.143 | 3.022 | 0.139 | 0.250 | 0.388 | 0.811 | 1.209 |
-| payer: Medicare | 2154 | 2.901 | 2.786 | 0.144 | 0.243 | 0.522 | 0.762 | 1.028 |
-| payer: Medicaid/CHIP | 3950 | 3.262 | 3.065 | 0.128 | 0.307 | 0.413 | 0.826 | 1.088 |
-| payer: self-pay | 519 | 3.287 | 3.064 | 0.125 | 0.329 | 0.360 | 0.795 | 0.916 |
+| all | 10207 | 3.154 | 2.989 | 0.130 | 0.281 | 0.451 | 0.841 | 1.047 |
+| age under 18 | 2046 | 3.419 | 3.259 | 0.154 | 0.304 | 0.325 | 0.808 | 1.240 |
+| age 18-64 | 6070 | 3.156 | 2.973 | 0.119 | 0.287 | 0.428 | 0.825 | 1.078 |
+| age 65+ | 2091 | 2.886 | 2.770 | 0.138 | 0.239 | 0.541 | 0.790 | 0.982 |
+| female | 5356 | 3.157 | 2.995 | 0.120 | 0.272 | 0.418 | 0.843 | 1.031 |
+| male | 4851 | 3.150 | 2.981 | 0.141 | 0.290 | 0.481 | 0.837 | 1.062 |
+| non-Hispanic White | 5599 | 3.129 | 2.967 | 0.126 | 0.273 | 0.465 | 0.836 | 1.049 |
+| non-Hispanic Black | 2438 | 3.180 | 2.996 | 0.135 | 0.299 | 0.467 | 0.839 | 0.946 |
+| Hispanic | 1741 | 3.210 | 3.053 | 0.134 | 0.284 | 0.349 | 0.852 | 1.123 |
+| non-Hispanic other | 429 | 3.096 | 2.963 | 0.135 | 0.261 | 0.494 | 0.861 | 1.302 |
+| payer: private | 2519 | 3.143 | 3.021 | 0.135 | 0.248 | 0.404 | 0.821 | 1.186 |
+| payer: Medicare | 2154 | 2.901 | 2.781 | 0.139 | 0.246 | 0.540 | 0.794 | 0.989 |
+| payer: Medicaid/CHIP | 3950 | 3.262 | 3.061 | 0.126 | 0.309 | 0.420 | 0.836 | 1.046 |
+| payer: self-pay | 519 | 3.287 | 3.073 | 0.123 | 0.322 | 0.360 | 0.823 | 0.941 |
 
 ## 6 Robustness
 
@@ -133,32 +163,63 @@ Feature-group ablation (development set, hospitals held out):
 
 | setting | log_loss | rps | ece | macro_f1 | weighted_kappa | high_acuity_sensitivity (cost rule) |
 |---|---|---|---|---|---|---|
-| all features | 0.980 | 0.081 | 0.010 | 0.370 | 0.447 | 0.418 |
-| without vital signs and pain | 0.994 | 0.082 | 0.008 | 0.350 | 0.427 | 0.394 |
-| without age-adjusted danger flags | 0.981 | 0.081 | 0.010 | 0.371 | 0.445 | 0.412 |
-| without reason for visit | 1.117 | 0.095 | 0.024 | 0.268 | 0.243 | 0.229 |
-| without arrival mode | 0.988 | 0.082 | 0.010 | 0.369 | 0.433 | 0.398 |
-| without age | 0.990 | 0.082 | 0.011 | 0.366 | 0.437 | 0.396 |
+| all features | 0.977 | 0.081 | 0.012 | 0.372 | 0.450 | 0.422 |
+| without vital signs and pain | 0.990 | 0.082 | 0.009 | 0.352 | 0.434 | 0.396 |
+| without age-adjusted danger flags | 0.978 | 0.081 | 0.011 | 0.370 | 0.450 | 0.421 |
+| without reason for visit | 1.104 | 0.094 | 0.025 | 0.281 | 0.267 | 0.270 |
+| without medical history | 0.980 | 0.081 | 0.010 | 0.370 | 0.447 | 0.418 |
+| without arrival mode | 0.985 | 0.082 | 0.012 | 0.368 | 0.437 | 0.406 |
+| without age | 0.982 | 0.081 | 0.011 | 0.370 | 0.447 | 0.412 |
 
 Random folds vs hospital folds (development set):
 
 | setting | log_loss | rps | ece | macro_f1 | weighted_kappa | high_acuity_sensitivity (cost rule) |
 |---|---|---|---|---|---|---|
-| hospitals held out (used) | 0.980 | 0.081 | 0.010 | 0.370 | 0.447 | 0.418 |
-| random folds (hospitals shared) | 0.970 | 0.080 | 0.009 | 0.383 | 0.454 | 0.421 |
+| hospitals held out (used) | 0.977 | 0.081 | 0.012 | 0.372 | 0.450 | 0.422 |
+| random folds (hospitals shared) | 0.966 | 0.080 | 0.010 | 0.381 | 0.459 | 0.429 |
 
 Effect of pooling more years (tested on 2022):
 
 | training years | training visits | Level 1 training visits | log_loss | rps | ece | macro_f1 | weighted_kappa | high_acuity_sensitivity |
 |---|---|---|---|---|---|---|---|---|
-| 2021 | 10495 | 229 | 1.016 | 0.083 | 0.069 | 0.319 | 0.349 | 0.434 |
-| 2019-2021 | 33714 | 527 | 0.945 | 0.077 | 0.027 | 0.341 | 0.390 | 0.461 |
-| 2017-2021 | 60127 | 852 | 0.935 | 0.076 | 0.012 | 0.351 | 0.394 | 0.447 |
-| 2015-2021 | 89034 | 1166 | 0.933 | 0.076 | 0.007 | 0.358 | 0.402 | 0.439 |
+| 2021 | 10495 | 229 | 1.010 | 0.082 | 0.073 | 0.314 | 0.354 | 0.423 |
+| 2019-2021 | 33714 | 527 | 0.941 | 0.077 | 0.028 | 0.338 | 0.394 | 0.464 |
+| 2017-2021 | 60127 | 852 | 0.932 | 0.076 | 0.014 | 0.351 | 0.401 | 0.464 |
+| 2015-2021 | 89034 | 1166 | 0.929 | 0.076 | 0.008 | 0.357 | 0.410 | 0.451 |
+
+Temporal validation (trained on every year before the test year):
+
+| test year | training visits | log_loss | weighted_kappa | high_acuity_sensitivity (cost rule) | critical AUC | admitted AUC |
+|---|---|---|---|---|---|---|
+| 2018 | 41117 | 1.012 | 0.424 | 0.348 | 0.847 | 0.836 |
+| 2019 | 55320 | 0.957 | 0.456 | 0.390 | 0.852 | 0.845 |
+| 2020 | 68915 | 0.941 | 0.460 | 0.447 | 0.867 | 0.843 |
+| 2021 | 78539 | 0.975 | 0.442 | 0.427 | 0.849 | 0.847 |
+| 2022 | 89034 | 0.929 | 0.463 | 0.451 | 0.849 | 0.834 |
+
+Share of total attribution by input, mean absolute SHAP value on 3,000 visits from 2022 (top 15 for critical outcome):
+
+| feature | triage level | critical outcome | hospital admission |
+|---|---|---|---|
+| RFV1_3D | 26.500 | 17.500 | 20.400 |
+| AGE | 6.000 | 11.100 | 10.400 |
+| ARREMS | 7.100 | 10.600 | 7.900 |
+| N_CONDITIONS | 5.400 | 7.400 | 11.800 |
+| RFV2_3D | 7.800 | 5.500 | 5.800 |
+| SHOCK_INDEX | 2.200 | 3.500 | 2.100 |
+| N_DANGER | 2.300 | 2.900 | 3.300 |
+| TEMPF | 3.400 | 2.900 | 2.700 |
+| PAINSCALE | 3.800 | 2.600 | 3.000 |
+| RESPR | 2.200 | 2.500 | 2.000 |
+| RFV1_MODULE | 3.300 | 2.200 | 2.600 |
+| SEX | 1.400 | 2.100 | 1.900 |
+| BPDIAS | 1.900 | 2.100 | 1.800 |
+| PULSE | 2.500 | 2.000 | 2.500 |
+| AMBTRANSFER | 1.400 | 1.700 | 1.300 |
 
 Class-conditional conformal sets, thresholds from development out-of-fold probabilities, tested on 2022:
 
 | target coverage | coverage_% | L1 coverage_% | L2 coverage_% | L3 coverage_% | L4 coverage_% | L5 coverage_% | mean set size | single-level sets_% |
 |---|---|---|---|---|---|---|---|---|
-| 90% | 91.270 | 99.280 | 92.160 | 90.690 | 91.440 | 91.530 | 3.610 | 1.790 |
-| 80% | 81.100 | 95.680 | 82.450 | 80.690 | 80.430 | 80.780 | 2.760 | 9.270 |
+| 90% | 91.160 | 97.120 | 92.290 | 90.900 | 90.620 | 92.180 | 3.570 | 2.110 |
+| 80% | 81.480 | 93.530 | 82.950 | 80.990 | 80.890 | 82.410 | 2.730 | 9.350 |

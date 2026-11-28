@@ -33,9 +33,17 @@ VITALS = {
 }
 CATEGORICAL_RAW = ["SEX", "ARREMS", "AMBTRANSFER", "RESIDNCE", "SEEN72", "EPISODE", "VDAYR"]
 DANGER = ["DANGER_HR", "DANGER_RR", "DANGER_SPO2"]
+# Medical history ticked on the record. Usually known at triage, but the survey abstracts it from the
+# whole chart, so a condition first found during the visit could appear: results are reported with and without.
+HISTORY = {"ETOHAB": "Alcohol misuse", "ALZHD": "Alzheimer's disease or dementia", "ASTHMA": "Asthma", "CANCER": "Cancer",
+           "CEBVD": "Stroke or TIA", "CKD": "Chronic kidney disease", "COPD": "COPD", "CHF": "Heart failure",
+           "CAD": "Coronary artery disease or heart attack", "DEPRN": "Depression", "DIABTYP1": "Diabetes type 1",
+           "DIABTYP2": "Diabetes type 2", "DIABTYP0": "Diabetes, type unspecified", "ESRD": "End-stage renal disease",
+           "HPE": "Pulmonary embolism or DVT", "EDHIV": "HIV infection", "HYPLIPID": "High cholesterol", "HTN": "Hypertension",
+           "OBESITY": "Obesity", "OSA": "Obstructive sleep apnea", "OSTPRSIS": "Osteoporosis", "SUBSTAB": "Substance misuse"}
 
 NUMERIC_FEATURES = ["AGE", "ARR_HOUR", *VITALS, "PAINSCALE", "PAIN_UNKNOWN", "PULSE_DOPPLER", "SHOCK_INDEX",
-                    "N_VITALS_MISSING", "N_REASONS", *DANGER, "N_DANGER"]
+                    "N_VITALS_MISSING", "N_REASONS", *DANGER, "N_DANGER", *HISTORY, "N_CONDITIONS"]
 CATEGORICAL_FEATURES = [*CATEGORICAL_RAW, "RFV1_3D", "RFV1_MODULE", "RFV2_3D"]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
@@ -45,6 +53,7 @@ GROUPS = {
                              *DANGER, "N_DANGER"],
     "age-adjusted danger flags": [*DANGER, "N_DANGER"],
     "reason for visit": ["RFV1_3D", "RFV1_MODULE", "RFV2_3D", "N_REASONS"],
+    "medical history": [*HISTORY, "N_CONDITIONS"],
     "arrival mode": ["ARREMS", "AMBTRANSFER"],
     "age": ["AGE"],
 }
@@ -107,6 +116,11 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     age_days = _num(df["AGEDAYS"]) if "AGEDAYS" in df else pd.Series(np.nan, index=df.index)
     X[DANGER] = danger_zone(X["AGE"], age_days, X["PULSE"], X["RESPR"], X["POPCT"])
     X["N_DANGER"] = X[DANGER].sum(axis=1)                        # missing vital counts as 0 here; flags keep the NaN
+
+    recorded = _num(df["NOCHRON"]) != 2                          # 2 = history item left blank -> all unknown
+    for col in HISTORY:
+        X[col] = (_num(df[col]) == 1).astype(float).where(recorded)
+    X["N_CONDITIONS"] = X[list(HISTORY)].sum(axis=1).where(recorded)
 
     for col in CATEGORICAL_RAW:
         X[col] = _category(df[col])

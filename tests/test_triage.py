@@ -11,6 +11,7 @@ def visit(**overrides) -> pd.DataFrame:
            "ARREMS": 2, "AMBTRANSFER": -7, "RESIDNCE": 1, "SEEN72": 2, "EPISODE": 1,
            "TEMPF": 986, "PULSE": 80, "RESPR": 16, "BPSYS": 120, "BPDIAS": 80, "POPCT": 98, "PAINSCALE": 3,
            "RFV1": 15450, "RFV2": -9, "RFV3": -9, "RFV4": -9, "RFV5": -9,
+           **{c: 0 for c in ft.HISTORY}, "NOCHRON": 1,
            "ADMIT": -7, "DIEDED": 2, "DOA": 2, "HDSTAT": -7, "ADMITHOS": 2, "OBSHOS": 2, "TRANOTH": 2}
     return pd.DataFrame([{**row, **overrides}])
 
@@ -40,6 +41,29 @@ def test_danger_zone_limits_depend_on_age():
     assert features(AGE=0, AGEDAYS=30, PULSE=170, RESPR=45).N_DANGER == 0   # under 3 months: 180 and 50
     assert features(AGE=0, AGEDAYS=200, PULSE=170).DANGER_HR == 1
     assert features(POPCT=91).DANGER_SPO2 == 1 and features(POPCT=92).DANGER_SPO2 == 0
+
+
+def test_medical_history():
+    none = features()
+    assert none.CHF == 0 and none.N_CONDITIONS == 0                 # "none of these" is an answer
+    two = features(CHF=1, HTN=1, NOCHRON=0)
+    assert two.CHF == 1 and two.HTN == 1 and two.COPD == 0 and two.N_CONDITIONS == 2
+    blank = features(NOCHRON=2)                                     # item left blank: unknown, not "healthy"
+    assert np.isnan(blank.CHF) and np.isnan(blank.N_CONDITIONS)
+
+
+def test_risk_model_metrics():
+    rng = np.random.default_rng(5)
+    p = rng.uniform(0.01, 0.6, 40000)
+    y = rng.random(40000) < p
+    slope, intercept = md.calibration_slope_intercept(y, p)
+    assert abs(slope - 1) < 0.05 and abs(intercept) < 0.05
+    slope_extreme, _ = md.calibration_slope_intercept(y, p ** 2 / (p ** 2 + (1 - p) ** 2))   # doubled log-odds
+    assert abs(slope_extreme - 0.5) < 0.05
+    y4, flag = np.array([1, 1, 0, 0]), np.array([1, 0, 1, 0])
+    assert md.net_benefit(y4, flag, 0.5) == 0 and md.net_benefit(y4, flag, 0.2) == (1 - 0.25) / 4
+    assert md.net_benefit(y4, y4, 0.9) == 0.5                        # a perfect rule earns the prevalence
+    assert md.alert_metrics(y4, np.array([0.9, 0.2, 0.8, 0.1]), 0.5) == [0.5, 0.5, 0.5]
 
 
 def test_no_forbidden_inputs():

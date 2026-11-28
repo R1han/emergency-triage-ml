@@ -1,7 +1,8 @@
 """Export the selected models as plain JSON so the browser UI (ui/) can run them without Python.
 
-Run:    python -m triage.export_ui     -> ui/model.json (models, preprocessing, labels, results)
-                                          ui/parity.json (2022 visits with the probabilities Python gives)
+Run (after triage.analysis):  python -m triage.export_ui
+  -> ui/model.json (models, preprocessing, labels, results)
+     ui/parity.json (2022 visits with the probabilities Python gives)
 Check:  node tests/ui_parity.js        -> the browser code must reproduce those probabilities
 
 The exported models are fitted on the development years only (2015-2021), so the 2022 test
@@ -15,7 +16,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from . import data, features as ft, modeling as md, train
+from . import data, features as ft, modeling as md, outcomes, train
 
 UI = data.ROOT / "ui"
 CODEBOOK = data.ROOT / "docs" / "nhamcs_2022_documentation.pdf"
@@ -23,12 +24,13 @@ RFV_LABELS = UI / "rfv_labels.json"
 N_PARITY = 200
 
 
-def export_trees(model) -> dict:
-    """Flatten an XGBoost model into three arrays. Node i: f[i] = feature index (-1 = leaf),
+def export_trees(model, with_means: bool = False) -> dict:
+    """Flatten an XGBoost model into arrays. Node i: f[i] = feature index (-1 = leaf),
     t[i] = split threshold (leaf: its value), l[i] = index of the 'value < threshold' child;
-    the other child is always l[i] + 1."""
+    the other child is always l[i] + 1. With `with_means`, v[i] = average leaf value of the
+    training visits that pass through node i, which the UI uses to say which inputs moved a risk."""
     nodes = model.get_booster().trees_to_dataframe()
-    f, t, left, roots = [], [], [], []
+    f, t, left, roots, mean = [], [], [], [], []
     for tree_id, g in nodes.groupby("Tree", sort=True):
         by_id = g.set_index("ID").to_dict("index")
         order = [f"{tree_id}-0"]
@@ -43,7 +45,17 @@ def export_trees(model) -> dict:
                 f.append(-1); t.append(float(f"{node['Gain']:.6g}")); left.append(0)
             else:
                 f.append(int(node["Feature"][1:])); t.append(float(str(np.float32(node["Split"])))); left.append(position[node["Yes"]])
-    return {"roots": roots, "f": f, "t": t, "l": left}
+        if with_means:
+            value = {}
+            for node_id in reversed(order):                      # children come after parents, so walk backwards
+                node = by_id[node_id]
+                if node["Feature"] == "Leaf":
+                    value[node_id] = node["Gain"]
+                else:
+                    yes, no = by_id[node["Yes"]], by_id[node["No"]]
+                    value[node_id] = (yes["Cover"] * value[node["Yes"]] + no["Cover"] * value[node["No"]]) / (yes["Cover"] + no["Cover"])
+            mean += [float(f"{value[node_id]:.5g}") for node_id in order]
+    return {"roots": roots, "f": f, "t": t, "l": left, **({"v": mean} if with_means else {})}
 
 
 def tree_margins(trees: dict, row: np.ndarray, n_out: int) -> np.ndarray:
@@ -56,8 +68,8 @@ def tree_margins(trees: dict, row: np.ndarray, n_out: int) -> np.ndarray:
     return out
 
 
-def export_model(pipe, X_one: pd.DataFrame, n_out: int) -> dict:
-    trees = export_trees(pipe[-1])
+def export_model(pipe, X_one: pd.DataFrame, n_out: int, with_means: bool = False) -> dict:
+    trees = export_trees(pipe[-1], with_means)
     row = pipe[:-1].transform(X_one)
     margin = np.atleast_1d(pipe[-1].predict(row, output_margin=True)[0])
     intercept = margin - tree_margins(trees, row[0], n_out)      # whatever constant XGBoost adds, measured not assumed
@@ -94,45 +106,52 @@ def results() -> dict:
     a = train.OUT / "analysis"
     rows = lambda name: json.loads(pd.read_csv(a / name).to_json(orient="records"))
     return {"performance": rows("test_metrics_with_ci.csv"), "outcomes": rows("outcome_auc.csv"),
-            "outcome_undertriage": rows("outcome_undertriage.csv"), "fairness": rows("fairness.csv"),
-            "calibration": rows("calibration.csv"), "cohort": rows("cohort_by_year.csv")}
+            "alerts": rows("second_look_alert.csv"), "outcome_calibration": rows("outcome_calibration.csv")}
 
 
 def main() -> None:
     UI.mkdir(exist_ok=True)
     sel = json.loads((train.OUT / "selection.json").read_text())
+    osel = json.loads((train.OUT / "outcome_selection.json").read_text())
     name, params = sel["selected_model"], sel["best_params"][sel["selected_model"]]
-    if name != "XGBoost":
-        raise SystemExit(f"The UI export handles tree models only; selected model is {name}.")
-    lab, X, y0, _, dev = train.load()
-    outcome = ft.outcomes(lab)
+    if name != "XGBoost" or osel["model"] != "XGBoost":
+        raise SystemExit("The UI export handles tree models only.")
+    visits, X, level, _, dev = train.load(labelled_only=False)
+    has_level = level >= 0
+    outcome = ft.outcomes(visits)
     one = X.iloc[:1]
 
-    triage = md.build(name, params).fit(X[dev], y0[dev])
-    models = {"triage": export_model(triage, one, md.K)}
-    fitted = {"triage": triage}
-    for o in ["critical", "admitted"]:
-        fitted[o] = md.build(name, params).fit(X[dev], outcome[o].to_numpy()[dev])
-        models[o] = export_model(fitted[o], one, 1)
-        assert export_prep(fitted[o]) == export_prep(triage)     # same data -> same preprocessing; exported once
+    triage = md.build(name, params).fit(X[dev & has_level], level[dev & has_level])
+    models, fitted = {"triage": export_model(triage, one, md.K)}, {"triage": triage}
+    for o in outcomes.OUTCOMES:
+        fitted[o] = md.build(name, osel["best_params"][o]).fit(X[dev], outcome[o].to_numpy()[dev])
+        models[o] = export_model(fitted[o], one, 1, with_means=True)
 
-    prep = export_prep(triage)
-    shown = {c for cat in prep["categorical"] if cat["name"] in ("RFV1_3D", "RFV2_3D") for c in cat["categories"]}
+    # The three pipelines see different rows, so each exports its own preprocessing
+    for key, pipe in fitted.items():
+        models[key]["prep"] = export_prep(pipe)
+    risks = np.load(train.OUT / "outcome_probabilities.npz")
+    shown = {c for m in models.values() for cat in m["prep"]["categorical"] if cat["name"] in ("RFV1_3D", "RFV2_3D") for c in cat["categories"]}
     (UI / "model.json").write_text(json.dumps({
-        "meta": {"model": name, "params": params, "trained_on": "NHAMCS 2015-2021", "tested_on": "NHAMCS 2022",
-                 "n_development": int(dev.sum()), "n_test": int((~dev).sum()), "under_weight": sel["under_weight"],
-                 "level_names": ft.LEVEL_NAMES,
-                 "base_rates": {o: float(outcome[o][dev].mean()) for o in ["critical", "admitted"]}},
-        "prep": prep, "models": models, "rfv": rfv_labels(shown), "results": results()}, separators=(",", ":")))
+        "meta": {"model": name, "trained_on": "NHAMCS 2015-2021", "tested_on": "NHAMCS 2022",
+                 "n_development": int(dev.sum()), "n_development_with_level": int((dev & has_level).sum()),
+                 "n_test": int((~dev & has_level).sum()), "under_weight": sel["under_weight"],
+                 "level_names": ft.LEVEL_NAMES, "history": ft.HISTORY,
+                 "base_rates": {o: float(outcome[o][dev].mean()) for o in outcomes.OUTCOMES},
+                 # risk at every percentile of development visits, to place one patient among all visits
+                 "risk_percentiles": {o: [float(f"{v:.4g}") for v in np.quantile(risks[f"oof__{o}"], np.linspace(0, 1, 101))]
+                                      for o in outcomes.OUTCOMES}},
+        "models": models, "rfv": rfv_labels(shown), "results": results()}, separators=(",", ":")))
 
     # Parity fixtures: raw 2022 visits and what Python predicts for them
-    raw_cols = [c for c in data.COLUMNS if c not in ("IMMEDR", "ADMIT", "DIEDED", "DOA", "HDSTAT", "ADMITHOS", "OBSHOS", "TRANOTH",
-                                                     "RACERETH", "PAYTYPER", "HOSPCODE", "PATWT", "CSTRATM", "CPSUM")]
-    pick = lab[~dev].sample(N_PARITY, random_state=md.SEED).index
+    hidden = {"IMMEDR", "ADMIT", "DIEDED", "DOA", "HDSTAT", "ADMITHOS", "OBSHOS", "TRANOTH", "RACERETH", "PAYTYPER",
+              "HOSPCODE", "PATWT", "CSTRATM", "CPSUM"}
+    raw_cols = [c for c in data.COLUMNS if c not in hidden]
+    pick = visits[~dev].sample(N_PARITY, random_state=md.SEED).index
     p = triage.predict_proba(X.loc[pick])
-    cases = [{"raw": json.loads(lab.loc[i, raw_cols].to_json()), "proba": p[j].tolist(),
+    cases = [{"raw": json.loads(visits.loc[i, raw_cols].to_json()), "proba": p[j].tolist(),
               "level": int(md.cost_sensitive_predict(p[j:j + 1], sel["under_weight"])[0]) + 1,
-              **{o: float(fitted[o].predict_proba(X.loc[[i]])[0, 1]) for o in ["critical", "admitted"]}}
+              **{o: float(fitted[o].predict_proba(X.loc[[i]])[0, 1]) for o in outcomes.OUTCOMES}}
              for j, i in enumerate(pick)]
     (UI / "parity.json").write_text(json.dumps(cases, separators=(",", ":")))
     size = (UI / "model.json").stat().st_size / 1e6

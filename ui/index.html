@@ -55,6 +55,10 @@
   input[type="number"], select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; }
   input::placeholder { color: var(--muted); opacity: 1; }
   .check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 14px; }
+  .checks { display: grid; gap: 6px 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .factors { display: grid; gap: 8px; }
+  .factor { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 13px; }
+  .chip { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); }
   details summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 500; }
   details[open] summary { margin-bottom: 12px; }
 
@@ -138,6 +142,13 @@
         <label>Second reason (optional) <select id="rfv2"></select></label>
       </fieldset>
 
+      <fieldset>
+        <legend><h2>Medical history</h2></legend>
+        <label>Known conditions
+          <select id="histState"><option value="2">Not recorded</option><option value="1">None of the conditions listed</option><option value="0">Has one or more</option></select></label>
+        <div class="checks" id="conditions" hidden></div>
+      </fieldset>
+
       <details>
         <summary>More details</summary>
         <div class="grid">
@@ -172,11 +183,17 @@
   const MODULES = { 1: "Symptoms", 2: "Diseases", 3: "Diagnostic, screening and preventive", 4: "Treatment", 5: "Injuries and adverse effects",
                     6: "Test results", 7: "Administrative", 8: "Other" };
   const SAMPLES = {
-    chest: { age: 68, sex: 2, arrems: 1, transfer: 2, temp: 37.1, pulse: 118, resp: 24, sbp: 92, dbp: 58, spo2: 91, pain: 8, rfv1: /^Chest pain/, rfv2: /^Shortness of breath/ },
-    child: { age: 2, sex: 1, arrems: 2, temp: 39.4, pulse: 150, resp: 34, spo2: 97, pain: -8, rfv1: /^Fever/ },
-    ankle: { age: 27, sex: 2, arrems: 2, temp: 36.8, pulse: 78, resp: 16, sbp: 124, dbp: 78, spo2: 99, pain: 6, rfv1: /^Ankle symptoms/ },
+    chest: { age: 68, sex: 2, arrems: 1, transfer: 2, temp: 37.1, pulse: 118, resp: 24, sbp: 92, dbp: 58, spo2: 91, pain: 8, rfv1: /^Chest pain/, rfv2: /^Shortness of breath/, history: ["HTN", "CAD", "DIABTYP2"] },
+    child: { age: 2, sex: 1, arrems: 2, temp: 39.4, pulse: 150, resp: 34, spo2: 97, pain: -8, rfv1: /^Fever/, history: [] },
+    ankle: { age: 27, sex: 2, arrems: 2, temp: 36.8, pulse: 78, resp: 16, sbp: 124, dbp: 78, spo2: 99, pain: 6, rfv1: /^Ankle symptoms/, history: [] },
     clear: {},
   };
+  const INPUT_NAMES = { AGE: "Age", ARR_HOUR: "Arrival hour", TEMPF: "Temperature", PULSE: "Heart rate", RESPR: "Respiratory rate", BPSYS: "Systolic BP",
+    BPDIAS: "Diastolic BP", POPCT: "Oxygen saturation", PAINSCALE: "Pain score", PAIN_UNKNOWN: "Unable to rate pain", PULSE_DOPPLER: "Pulse by Doppler",
+    SHOCK_INDEX: "Shock index", N_VITALS_MISSING: "Vital signs not taken", N_REASONS: "Number of reasons", DANGER_HR: "Heart rate for age",
+    DANGER_RR: "Respiratory rate for age", DANGER_SPO2: "Low oxygen saturation", N_DANGER: "Danger-zone vital signs", N_CONDITIONS: "Number of conditions",
+    SEX: "Sex", ARREMS: "Arrival by ambulance", AMBTRANSFER: "Transfer from another facility", RESIDNCE: "Residence", SEEN72: "Seen in the last 72 hours",
+    EPISODE: "Visit type", VDAYR: "Day of week", RFV1_3D: "Main reason for visit", RFV1_MODULE: "Type of main reason", RFV2_3D: "Second reason for visit" };
   let bundle = null;
 
   function fillStaticOptions() {
@@ -185,6 +202,15 @@
     const now = new Date();
     $("hour").value = String(now.getHours());
     $("day").value = String(now.getDay() + 1);                      // NHAMCS: 1 = Sunday
+  }
+
+  function fillConditions() {
+    for (const [code, name] of Object.entries(bundle.meta.history)) {
+      const label = el("label", "check"), box = document.createElement("input");
+      box.type = "checkbox"; box.id = "h_" + code;
+      label.append(box, document.createTextNode(" " + name));
+      $("conditions").append(label);
+    }
   }
 
   function fillReasons() {
@@ -213,6 +239,8 @@
     $("doppler").checked = false;
     $("rfv1").value = code(s.rfv1);
     $("rfv2").value = code(s.rfv2);
+    $("histState").value = s.history === undefined ? "2" : s.history.length ? "0" : "1";
+    for (const c of Object.keys(bundle.meta.history)) $("h_" + c).checked = (s.history || []).includes(c);
     for (const b of document.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", String(b.dataset.sample === key && key !== "clear"));
     update();
   }
@@ -224,7 +252,10 @@
     const ambulance = value("arrems");
     const temp = value("temp");
     const reason = (id) => ($(id).value === "" ? -9 : Number($(id).value) * 10);
+    const history = { NOCHRON: value("histState") };
+    for (const c of Object.keys(bundle.meta.history)) history[c] = history.NOCHRON === 0 && $("h_" + c).checked ? 1 : 0;
     return {
+      ...history,
       AGE: age === -9 ? null : Math.min(age, 94),                    // NHAMCS top-codes age
       AGEDAYS: age === 0 ? value("infant") : -7,
       SEX: value("sex"), ARRTIME: value("hour") * 100, VDAYR: value("day"),
@@ -240,6 +271,7 @@
   function update() {
     $("infantWrap").hidden = $("age").value !== "0";
     $("transferWrap").hidden = $("arrems").value !== "1";
+    $("conditions").hidden = $("histState").value !== "0";
     const out = $("result");
     out.replaceChildren();
     if ($("age").value === "") {
@@ -273,11 +305,26 @@
     const risks = el("div", "risks");
     for (const [key, title, what] of [["critical", "Critical outcome", "ICU, operating room, cath lab or death"], ["admitted", "Hospital admission", "admission, observation or transfer"]]) {
       const box = el("div", "risk");
+      const below = bundle.meta.risk_percentiles[key].filter((q) => q < r[key]).length - 1;
       box.append(el("h2", null, title), el("div", "num", pct(r[key])),
-                 el("p", "small muted", `Average visit ${pct(bundle.meta.base_rates[key])}. Counts ${what}.`));
+                 el("p", "small muted", `Higher than ${Math.max(0, Math.min(99, below))}% of visits; the average is ${pct(bundle.meta.base_rates[key])}. Counts ${what}.`));
       risks.append(box);
     }
     out.append(risks);
+
+    // The inputs that moved the critical-outcome risk most for this patient
+    const moved = Object.entries(r.why.critical.contrib).filter(([, c]) => Math.abs(c) >= 0.1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    const factors = el("div", "factors");
+    factors.append(el("h2", null, "What moved the critical-outcome risk"));
+    for (const [title, keep] of [["Raises it", (c) => c > 0], ["Lowers it", (c) => c < 0]]) {
+      const hits = moved.filter(([, c]) => keep(c)).slice(0, 4);
+      if (!hits.length) continue;
+      const line = el("div", "factor");
+      line.append(el("span", "muted", title));
+      for (const [name] of hits) line.append(el("span", "chip", INPUT_NAMES[name] || bundle.meta.history[name] || name));
+      factors.append(line);
+    }
+    if (factors.children.length > 1) out.append(factors);
 
     const f = r.features, flags = el("div", "flags");
     for (const [on, text] of [[f.DANGER_HR === 1, "Heart rate above the limit for this age"], [f.DANGER_RR === 1, "Respiratory rate above the limit for this age"],
@@ -285,7 +332,8 @@
                               [f.PULSE_DOPPLER === 1, "Pulse by Doppler only"]]) if (on) flags.append(el("span", "flag", text));
     if (flags.children.length) out.append(flags);
 
-    out.append(el("p", "small muted note", `Models trained on ${bundle.meta.n_development.toLocaleString()} US emergency visits (${bundle.meta.trained_on}). ` +
+    out.append(el("p", "small muted note", `Risk models trained on ${bundle.meta.n_development.toLocaleString()} US emergency visits (${bundle.meta.trained_on}), ` +
+      `the level model on the ${bundle.meta.n_development_with_level.toLocaleString()} with a recorded triage level. ` +
       "A suggestion supports the triage nurse and never replaces the nurse's judgement."));
   }
 
@@ -309,9 +357,14 @@
         [r["model and decision"], r.weighted_kappa, r.undertriage, r.overtriage, r.recall_L1, r.high_acuity_sensitivity])));
 
     box.append(el("h2", null, "Ranking patients by what happened to them (AUC)"));
-    const scores = [...new Set(res.outcomes.map((r) => r.score))];
-    const auc = (score, outcome) => (res.outcomes.find((r) => r.score === score && r.outcome === outcome) || {}).AUC || "";
+    const scores = ["nurse triage level", "triage model, predicted level (5 values)", "outcome model", "outcome model + nurse level"];
+    const auc = (score, outcome) => (res.outcomes.find((r) => r.score === score && r.outcome === outcome && r.visits !== "all 2022 visits") || {}).AUC || "";
     box.append(tableOf(["Score", "Critical outcome", "Hospital admission"], scores.map((s) => [s, auc(s, "critical"), auc(s, "admitted")])));
+
+    box.append(el("h2", null, "Second-look alert for patients the nurse placed at Level 3-5"));
+    box.append(el("p", "muted", "Flagging the highest-risk patients for a second look. Cut-offs were fixed on earlier years and applied unchanged to 2022."));
+    box.append(tableOf(["Planned alert rate", "Alerts per 100 patients", "Critical patients caught", "Alerts that are critical"],
+      res.alerts.map((r) => [r["planned alert rate"], r["alerts per 100 Level 3-5 patients"], r["critical patients caught"], r["alerts that are critical"]])));
 
     box.append(el("h2", null, "Read before relying on a suggestion"));
     const list = el("ul");
@@ -329,6 +382,7 @@
   fetch("model.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((data) => {
     bundle = data;
     fillReasons();
+    fillConditions();
     $("intake").addEventListener("input", () => {
       for (const b of document.querySelectorAll("[data-sample]")) b.setAttribute("aria-pressed", "false");
       update();

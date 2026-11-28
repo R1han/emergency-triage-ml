@@ -6,6 +6,8 @@
   const VITALS = { TEMPF: [90, 110], PULSE: [20, 250], RESPR: [4, 80], BPSYS: [50, 300], BPDIAS: [20, 200], POPCT: [50, 100] };
   const CATEGORICAL_RAW = ["SEX", "ARREMS", "AMBTRANSFER", "RESIDNCE", "SEEN72", "EPISODE", "VDAYR"];
   const CODE_NAMES = { "-9": "blank", "-8": "unknown", "-7": "not_applicable" };
+  const HISTORY = ["ETOHAB", "ALZHD", "ASTHMA", "CANCER", "CEBVD", "CKD", "COPD", "CHF", "CAD", "DEPRN", "DIABTYP1", "DIABTYP2",
+                   "DIABTYP0", "ESRD", "HPE", "EDHIV", "HYPLIPID", "HTN", "OBESITY", "OSA", "OSTPRSIS", "SUBSTAB"];
 
   const num = (v) => (v === null || v === undefined || v === "" ? NaN : Number(v));
   const between = (v, lo, hi) => v >= lo && v <= hi;                    // false for NaN, like pandas
@@ -39,6 +41,13 @@
     x.DANGER_RR = flag(x.RESPR, x.RESPR > [50, 40, 30, 20][band]);
     x.DANGER_SPO2 = flag(x.POPCT, x.POPCT < 92);
     x.N_DANGER = [x.DANGER_HR, x.DANGER_RR, x.DANGER_SPO2].reduce((s, v) => s + (v === 1 ? 1 : 0), 0);
+
+    const recorded = num(raw.NOCHRON) !== 2;                           // 2 = history item left blank
+    x.N_CONDITIONS = recorded ? 0 : NaN;
+    for (const col of HISTORY) {
+      x[col] = recorded ? (num(raw[col]) === 1 ? 1 : 0) : NaN;
+      if (recorded) x.N_CONDITIONS += x[col];
+    }
 
     for (const col of CATEGORICAL_RAW) x[col] = category(raw[col]);
     x.RFV1_3D = rfv3d(raw.RFV1);
@@ -86,17 +95,44 @@
     return best + 1;
   }
 
+  /* Which input each column of the transformed row came from. */
+  function owners(prep) {
+    const out = prep.numeric.slice();
+    for (const i of prep.indicators) out.push(prep.numeric[i]);
+    for (const cat of prep.categorical) for (let i = 0; i < cat.categories.length + (cat.infrequent ? 1 : 0); i++) out.push(cat.name);
+    return out;
+  }
+
+  /* How much each input moved one risk, in log-odds: at every split on the patient's path, the change in the
+     tree's average value is credited to the input that was split on. base + all contributions = the risk's log-odds. */
+  function explain(model, row) {
+    const owner = owners(model.prep), contrib = {};
+    let base = model.intercept[0];
+    for (const root of model.roots) {
+      let node = root;
+      base += model.v[node];
+      while (model.f[node] >= 0) {
+        const next = model.l[node] + (row[model.f[node]] < Math.fround(model.t[node]) ? 0 : 1);
+        const name = owner[model.f[node]];
+        contrib[name] = (contrib[name] || 0) + model.v[next] - model.v[node];
+        node = next;
+      }
+    }
+    return { base, contrib };
+  }
+
   function predict(bundle, raw) {
-    const features = buildFeatures(raw);
-    const row = transform(features, bundle.prep);
-    const proba = softmax(margins(bundle.models.triage, row));
-    const risk = (m) => 1 / (1 + Math.exp(-margins(m, row)[0]));
+    const features = buildFeatures(raw), m = bundle.models;
+    const rows = { triage: transform(features, m.triage.prep), critical: transform(features, m.critical.prep), admitted: transform(features, m.admitted.prep) };
+    const proba = softmax(margins(m.triage, rows.triage));
+    const risk = (key) => 1 / (1 + Math.exp(-margins(m[key], rows[key])[0]));
     return {
       features, proba,
       mostLikely: proba.indexOf(Math.max(...proba)) + 1,
       level: costSensitiveLevel(proba, bundle.meta.under_weight),
-      critical: risk(bundle.models.critical),
-      admitted: risk(bundle.models.admitted),
+      critical: risk("critical"),
+      admitted: risk("admitted"),
+      why: { critical: explain(m.critical, rows.critical), admitted: explain(m.admitted, rows.admitted) },
     };
   }
 

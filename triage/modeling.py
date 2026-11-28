@@ -122,6 +122,29 @@ def probability_metrics(y0, proba) -> dict:
             "ece": expected_calibration_error(y0, proba)}
 
 
+# ------------------------------------------------------------------ risk-model metrics (binary outcome)
+def calibration_slope_intercept(y, p) -> tuple[float, float]:
+    """Logistic recalibration of the outcome on logit(p). Perfect calibration: slope 1, intercept 0.
+    Slope below 1 means the risks are too extreme; intercept above 0 means they are too low overall."""
+    p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
+    fit = LogisticRegression(C=1e6, max_iter=1000).fit(np.log(p / (1 - p)).reshape(-1, 1), y)
+    return float(fit.coef_[0, 0]), float(fit.intercept_[0])
+
+
+def net_benefit(y, flagged, threshold: float) -> float:
+    """Decision-curve net benefit of acting on `flagged` patients when a risk of `threshold` justifies acting:
+    true positives minus false positives weighted by threshold / (1 - threshold), per patient."""
+    y, flagged = np.asarray(y, bool), np.asarray(flagged, bool)
+    return float(((flagged & y).sum() - (flagged & ~y).sum() * threshold / (1 - threshold)) / len(y))
+
+
+def alert_metrics(y, risk, cutoff: float) -> list[float]:
+    """An alert fires when risk >= cutoff. Returns [alert rate, sensitivity, positive predictive value]."""
+    y, fired = np.asarray(y, bool), np.asarray(risk) >= cutoff
+    return [float(fired.mean()), float(fired[y].mean()) if y.any() else np.nan,
+            float(y[fired].mean()) if fired.any() else np.nan]
+
+
 # ------------------------------------------------------------------ statistics
 def cluster_bootstrap(fn, groups, *arrays, n: int = 1000, seed: int = SEED):
     """Point estimate and percentile 95% CI, resampling whole hospitals with replacement.

@@ -25,6 +25,9 @@ COLUMNS = [
     "AGE", "AGEDAYS", "SEX", "ARRTIME", "VDAYR", "ARREMS", "AMBTRANSFER", "RESIDNCE", "SEEN72", "EPISODE",
     "TEMPF", "PULSE", "RESPR", "BPSYS", "BPDIAS", "POPCT", "PAINSCALE",
     "RFV1", "RFV2", "RFV3", "RFV4", "RFV5",
+    # medical history ("Does patient have:" checkboxes); NOCHRON = 2 means the whole item was left blank
+    "ETOHAB", "ALZHD", "ASTHMA", "CANCER", "CEBVD", "CKD", "COPD", "CHF", "CAD", "DEPRN", "DIABTYP1", "DIABTYP2",
+    "DIABTYP0", "ESRD", "HPE", "EDHIV", "HYPLIPID", "HTN", "OBESITY", "OSA", "OSTPRSIS", "SUBSTAB", "NOCHRON",
     "ADMIT", "DIEDED", "DOA", "HDSTAT", "ADMITHOS", "OBSHOS", "TRANOTH",         # outcomes: never model inputs
     "RACERETH", "PAYTYPER",                                                      # fairness audit only: never model inputs
     "HOSPCODE", "PATWT", "CSTRATM", "CPSUM",                                     # survey design

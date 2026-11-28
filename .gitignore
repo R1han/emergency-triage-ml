@@ -23,3 +23,4 @@ desktop.ini
 data/raw/
 data/*.csv.gz
 outputs/probabilities.npz
+outputs/outcome_probabilities.npz

@@ -13,7 +13,7 @@
       "learning_rate": 0.1
     },
     "Neural Network (MLP)": {
-      "alpha": 0.0001
+      "alpha": 0.01
     }
   },
   "n_development": 89034,
@@ -37,6 +37,29 @@
     "DANGER_RR",
     "DANGER_SPO2",
     "N_DANGER",
+    "ETOHAB",
+    "ALZHD",
+    "ASTHMA",
+    "CANCER",
+    "CEBVD",
+    "CKD",
+    "COPD",
+    "CHF",
+    "CAD",
+    "DEPRN",
+    "DIABTYP1",
+    "DIABTYP2",
+    "DIABTYP0",
+    "ESRD",
+    "HPE",
+    "EDHIV",
+    "HYPLIPID",
+    "HTN",
+    "OBESITY",
+    "OSA",
+    "OSTPRSIS",
+    "SUBSTAB",
+    "N_CONDITIONS",
     "SEX",
     "ARREMS",
     "AMBTRANSFER",

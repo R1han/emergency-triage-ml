@@ -3,11 +3,12 @@
   1 Cohort        who is in the data, and how visits without a triage level differ
   2 Performance   2022 test metrics for every model, 95% CIs from a hospital-cluster bootstrap
   3 Calibration   do the predicted probabilities match observed frequencies in 2022?
-  4 Outcomes      models trained directly on critical outcome / admission, compared with the nurse's level
+  4 Outcomes      outcome models vs the nurse's level: ranking, calibration, decision curve, second-look alert
   5 Fairness      errors by age, sex, race/ethnicity and payer (payer and race are never inputs)
-  6 Robustness    feature-group ablation, random vs hospital folds, effect of pooling years, conformal sets
+  6 Robustness    feature-group ablation, random vs hospital folds, pooling years, year-by-year validation,
+                  feature attribution, conformal sets
 
-Run:  python -m triage.analysis     -> outputs/analysis/*.csv, *.png, report.md
+Run (after triage.train and triage.outcomes):  python -m triage.analysis    -> outputs/analysis/*.csv, *.png, report.md
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import xgboost
 from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
@@ -49,7 +51,10 @@ def main() -> None:
     sel = json.loads((train.OUT / "selection.json").read_text())
     name, uw, params = sel["selected_model"], sel["under_weight"], sel["best_params"][sel["selected_model"]]
     saved = np.load(train.OUT / "probabilities.npz")
-    lab, X, y0, hospitals, dev = train.load()
+    # all visits (outcome task); the visits with a triage level, in the same order, are the triage task
+    allv, X_all, level_all, hosp_all, dev_all = train.load(labelled_only=False)
+    has = level_all >= 0
+    lab, X, y0, hospitals, dev = allv[has].reset_index(drop=True), X_all[has].reset_index(drop=True), level_all[has], hosp_all[has], dev_all[has]
     X_dev, y_dev, X_te, y_te, h_te = X[dev], y0[dev], X[~dev], y0[~dev], hospitals[~dev]
     lab_te = lab[~dev].reset_index(drop=True)
     oof, p_te = saved[f"oof__{name}"], saved[f"test__{name}"]
@@ -154,23 +159,78 @@ def main() -> None:
 
     # ================= 4 outcomes
     print("4 outcome models ...")
-    nurse = (y0 + 1).astype(float)
-    X_nurse = X.assign(NURSE_LEVEL=nurse)
-    auc_rows, risk = [], {}
-    for o in ["critical", "admitted"]:
-        t = outcome[o].to_numpy()
-        risk[o] = fit_predict(X_dev, t[dev], X_te)[:, 1]
-        both = fit_predict(X_nurse[dev], t[dev], X_nurse[~dev], numeric=[*ft.NUMERIC_FEATURES, "NURSE_LEVEL"])[:, 1]
-        scores = {"nurse triage level": -nurse[~dev], "triage model, predicted level (5 values)": -(decide(p_te) + 1.0),
+    osaved = np.load(train.OUT / "outcome_probabilities.npz")
+    out_all = ft.outcomes(allv)
+    te_all = ~dev_all
+    in_lab = has[te_all]                       # which 2022 visits have a triage level (same order as y_te)
+    nurse_te = y_te + 1.0
+    rank = lambda y, x: [roc_auc_score(y, x), average_precision_score(y, x)]
+    auc_rows, risk, risk_nurse, cal_rows = [], {}, {}, []
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.8))
+    for ax, o in zip(axes, ["critical", "admitted"]):
+        t_all, r_all = out_all[o].to_numpy()[te_all], osaved[f"test__{o}"]
+        t = t_all[in_lab]
+        risk[o], risk_nurse[o] = r_all[in_lab], osaved[f"test_with_nurse__{o}"]
+        scores = {"nurse triage level": -nurse_te, "triage model, predicted level (5 values)": -(decide(p_te) + 1.0),
                   "triage model, expected level (continuous)": -(p_te @ LEVEL_VALUES),
-                  "outcome model (arrival data)": risk[o], "outcome model + nurse level": both}
+                  "outcome model without medical history": osaved[f"test_no_history__{o}"][in_lab],
+                  "outcome model trained only on visits with a triage level": osaved[f"test_labelled_only__{o}"][in_lab],
+                  "outcome model": risk[o], "outcome model + nurse level": risk_nurse[o]}
         for label, s in scores.items():
-            a = md.cluster_bootstrap(lambda y, x: [roc_auc_score(y, x), average_precision_score(y, x)], h_te, t[~dev], s)
-            d = md.cluster_bootstrap(lambda y, x, ref: roc_auc_score(y, x) - roc_auc_score(y, ref), h_te, t[~dev], s, scores["nurse triage level"])
-            auc_rows.append({"outcome": o, "events": int(t[~dev].sum()), "score": label,
+            a = md.cluster_bootstrap(rank, h_te, t, s)
+            d = md.cluster_bootstrap(lambda y, x, ref: roc_auc_score(y, x) - roc_auc_score(y, ref), h_te, t, s, scores["nurse triage level"])
+            auc_rows.append({"outcome": o, "visits": "2022 with a triage level", "events": int(t.sum()), "score": label,
                              "AUC": with_ci(a[0][0], a[1][0], a[2][0]), "average precision": with_ci(a[0][1], a[1][1], a[2][1]),
                              "AUC difference vs nurse": "-" if label.startswith("nurse") else with_ci(*d, signed=True)})
+        a = md.cluster_bootstrap(rank, hosp_all[te_all], t_all, r_all)
+        auc_rows.append({"outcome": o, "visits": "all 2022 visits", "events": int(t_all.sum()), "score": "outcome model",
+                         "AUC": with_ci(a[0][0], a[1][0], a[2][0]), "average precision": with_ci(a[0][1], a[1][1], a[2][1]),
+                         "AUC difference vs nurse": "-"})
+        # calibration of the risk on all 2022 visits
+        slope, intercept = md.calibration_slope_intercept(t_all, r_all)
+        cal_rows.append({"outcome": o, "visits": int(len(t_all)), "observed rate": float(t_all.mean()), "mean predicted risk": float(r_all.mean()),
+                         "observed/expected": float(t_all.mean() / r_all.mean()), "calibration slope": slope, "calibration intercept": intercept,
+                         "Brier score": float(np.mean((r_all - t_all) ** 2))})
+        g = pd.DataFrame({"p": r_all, "y": t_all}).groupby(pd.qcut(r_all, 10, duplicates="drop"), observed=True).mean()
+        top = max(g.p.max(), g.y.max()) * 1.1
+        ax.plot([0, top], [0, top], ls=":", color="grey"); ax.plot(g.p, g.y, "o-", color="#3a7ca5")
+        ax.set_xlabel("predicted risk"); ax.set_ylabel("observed rate")
+        ax.set_title(f"{'Critical outcome' if o == 'critical' else 'Hospital admission'} (deciles, all 2022 visits)", fontsize=9)
+    fig.tight_layout(); fig.savefig(OUT / "outcome_calibration.png", dpi=150); plt.close(fig)
     auc = pd.DataFrame(auc_rows); auc.to_csv(OUT / "outcome_auc.csv", index=False)
+    ocal = pd.DataFrame(cal_rows); ocal.to_csv(OUT / "outcome_calibration.csv", index=False)
+
+    # Decision curve: is acting on the model worth more than acting on the nurse's level? (2022 visits with a level)
+    crit = outcome.critical.to_numpy()[~dev] == 1
+    strategies = {"flag everyone": lambda th: np.ones(len(crit), bool), "nurse Level 1-2": lambda th: y_te <= 1,
+                  "nurse Level 1-3": lambda th: y_te <= 2, "outcome model": lambda th: risk["critical"] >= th,
+                  "outcome model + nurse level": lambda th: risk_nurse["critical"] >= th}
+    grid = np.arange(0.01, 0.31, 0.01)
+    curves = {s: [md.net_benefit(crit, rule(th), th) for th in grid] for s, rule in strategies.items()}
+    fig, ax = plt.subplots(figsize=(6.6, 3.9))
+    for s, values in curves.items():
+        ax.plot(100 * grid, 1000 * np.array(values), label=s)
+    ax.axhline(0, color="grey", lw=0.8); ax.set_ylim(-5, 1000 * crit.mean() * 1.05)
+    ax.set_xlabel("risk of a critical outcome at which acting is justified (%)"); ax.set_ylabel("net benefit per 1,000 patients")
+    ax.set_title("Decision curve, critical outcome (2022 test set)", fontsize=10); ax.legend(fontsize=8)
+    fig.tight_layout(); fig.savefig(OUT / "decision_curve.png", dpi=150); plt.close(fig)
+    dca = pd.DataFrame([{"act when risk is at least": f"{th:.0%}", **{s: 1000 * md.net_benefit(crit, rule(th), th) for s, rule in strategies.items()}}
+                        for th in [0.02, 0.05, 0.10, 0.20]])
+    dca.to_csv(OUT / "decision_curve.csv", index=False)
+
+    # Second-look alert: after the nurse assigns Level 3-5, flag the patients the model considers at highest risk.
+    # Cut-offs are fixed on development data (out-of-fold risks) and applied unchanged to 2022.
+    dev_low, te_low = y_dev >= 2, y_te >= 2
+    dev_risk = osaved["oof_with_nurse__critical"][dev_low]
+    alert_rows = []
+    for target in [0.05, 0.10, 0.20]:
+        cutoff = float(np.quantile(dev_risk, 1 - target))
+        e, lo, hi = md.cluster_bootstrap(lambda y, r: md.alert_metrics(y, r, cutoff), h_te[te_low], crit[te_low], risk_nurse["critical"][te_low])
+        alert_rows.append({"planned alert rate": f"{target:.0%}", "risk cut-off": f"{cutoff:.1%}",
+                           "alerts per 100 Level 3-5 patients": f"{100 * e[0]:.1f} ({100 * lo[0]:.1f} to {100 * hi[0]:.1f})",
+                           "critical patients caught": with_ci(e[1], lo[1], hi[1]), "alerts that are critical": with_ci(e[2], lo[2], hi[2]),
+                           "alerts per critical patient found": float(1 / e[2])})
+    alerts = pd.DataFrame(alert_rows); alerts.to_csv(OUT / "second_look_alert.csv", index=False)
 
     # Outcome-based under-triage: patients with a bad outcome who were given a low-priority level (3-5)
     low_rows = []
@@ -190,7 +250,12 @@ def main() -> None:
     hidden.to_csv(OUT / "nurse_level3_by_risk.csv", index=False)
     lines += ["## 4 Outcomes", "",
               "Critical = critical care unit, operating room, cath lab, or death. Admitted = admission, observation unit or transfer. "
-              "Outcome models are trained on 2015-2021 with the same arrival features and tested on 2022.", "", table(auc), "",
+              f"Outcome models are trained on all {dev_all.sum():,} development visits, with or without a triage level, and tested on 2022.", "",
+              table(auc), "", "Calibration of the outcome models on all 2022 visits (slope 1 and intercept 0 are perfect):", "", table(ocal), "",
+              "Decision curve, critical outcome: net benefit per 1,000 patients of each way of deciding whom to act on:", "", table(dca), "",
+              f"Second-look alert. Of the {int(crit.sum())} patients with a critical outcome in 2022, {int(crit[te_low].sum())} were given "
+              f"Level 3-5 by the nurse. The alert flags Level 3-5 patients whose risk (outcome model + nurse level) passes a cut-off fixed on development data:", "",
+              table(alerts), "",
               "Outcome-based under-triage (share of patients with the outcome who were given Level 3-5):", "", table(low), "",
               "Patients the nurse placed at Level 3 in 2022, split by the admission model's risk:", "", table(hidden), ""]
 
@@ -241,6 +306,45 @@ def main() -> None:
                      **{k: md.decision_metrics(y_te, decide(p))[k] for k in ["macro_f1", "weighted_kappa", "high_acuity_sensitivity"]}})
     pool = pd.DataFrame(pool); pool.to_csv(OUT / "pooling_years.csv", index=False)
 
+    # Temporal validation: train on every year before the test year, for each of the last five years
+    osel = json.loads((train.OUT / "outcome_selection.json").read_text())["best_params"]
+    rolling = []
+    for year in range(2018, data.TEST_YEAR + 1):
+        tr, te = (lab.YEAR < year).to_numpy(), (lab.YEAR == year).to_numpy()
+        p = fit_predict(X[tr], y0[tr], X[te])
+        row = {"test year": year, "training visits": int(tr.sum()), "log_loss": md.probability_metrics(y0[te], p)["log_loss"],
+               "weighted_kappa": md.decision_metrics(y0[te], p.argmax(1))["weighted_kappa"],
+               "high_acuity_sensitivity (cost rule)": md.decision_metrics(y0[te], decide(p))["high_acuity_sensitivity"]}
+        tr, te = (allv.YEAR < year).to_numpy(), (allv.YEAR == year).to_numpy()
+        for o in ["critical", "admitted"]:
+            t = out_all[o].to_numpy()
+            r = md.build(name, osel[o]).fit(X_all[tr], t[tr]).predict_proba(X_all[te])[:, 1]
+            row[f"{o} AUC"] = float(roc_auc_score(t[te], r))
+        rolling.append(row)
+    rolling = pd.DataFrame(rolling); rolling.to_csv(OUT / "temporal_validation.csv", index=False)
+
+    # What drives the predictions: mean absolute SHAP value per input (one-hot columns summed back to their feature)
+    sample =X_all[te_all].sample(3000, random_state=md.SEED)
+    shares = {}
+    for label, Xf, yf, prm in [("triage level", X_dev, y_dev, params), ("critical outcome", X_all[dev_all], out_all.critical.to_numpy()[dev_all], osel["critical"]),
+                               ("hospital admission", X_all[dev_all], out_all.admitted.to_numpy()[dev_all], osel["admitted"])]:
+        pipe = md.build(name, prm).fit(Xf, yf)
+        contrib = np.abs(pipe[-1].get_booster().predict(xgboost.DMatrix(pipe[:-1].transform(sample)), pred_contribs=True))
+        per_column = contrib.reshape(-1, contrib.shape[-1]).mean(0)[:-1]                 # last entry is the bias term
+        owner = []
+        for col in pipe[0].get_feature_names_out():
+            col = col.split("__", 1)[1].replace("missingindicator_", "")
+            owner.append(next((f for f in sorted(ft.FEATURES, key=len, reverse=True) if col == f or col.startswith(f + "_")), col))
+        by_feature = pd.Series(per_column).groupby(owner).sum()
+        shares[label] = 100 * by_feature / by_feature.sum()
+    attribution = pd.DataFrame(shares).fillna(0).sort_values("critical outcome", ascending=False).round(1).rename_axis("feature").reset_index()
+    attribution.to_csv(OUT / "attribution.csv", index=False)
+    top = attribution.head(12).iloc[::-1]
+    fig, ax = plt.subplots(figsize=(6.6, 4.4))
+    ax.barh(top.feature, top["critical outcome"], color="#3a7ca5")
+    ax.set_xlabel("share of total attribution (%)"); ax.set_title("What drives the critical-outcome risk (mean |SHAP|)", fontsize=10)
+    fig.tight_layout(); fig.savefig(OUT / "attribution.png", dpi=150); plt.close(fig)
+
     conf = []
     for alpha in [0.10, 0.20]:
         sets = md.conformal_sets(p_te, md.conformal_thresholds(oof, y_dev, alpha))
@@ -252,6 +356,9 @@ def main() -> None:
     lines += ["## 6 Robustness", "", "Feature-group ablation (development set, hospitals held out):", "", table(abl), "",
               "Random folds vs hospital folds (development set):", "", table(fold_cmp), "",
               "Effect of pooling more years (tested on 2022):", "", table(pool), "",
+              "Temporal validation (trained on every year before the test year):", "", table(rolling), "",
+              "Share of total attribution by input, mean absolute SHAP value on 3,000 visits from 2022 (top 15 for critical outcome):", "",
+              table(attribution.head(15)), "",
               "Class-conditional conformal sets, thresholds from development out-of-fold probabilities, tested on 2022:", "", table(conf), ""]
 
     (OUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
