@@ -4,16 +4,16 @@ Selected model: **XGBoost** {"max_depth": 6, "learning_rate": 0.1}. Development 
 
 ## 1 Cohort
 
-| YEAR | visits | labelled | labelled_% | L1_% | L2_% | L3_% | L4_% | L5_% |
-|---|---|---|---|---|---|---|---|---|
-| 2015 | 21061 | 15093 | 71.700 | 1.400 | 10.500 | 43.800 | 37.400 | 6.900 |
-| 2016 | 19467 | 13814 | 71.000 | 0.800 | 11.100 | 47.200 | 34.700 | 6.200 |
-| 2017 | 16709 | 12210 | 73.100 | 1.200 | 12.600 | 47.200 | 33.600 | 5.500 |
-| 2018 | 20291 | 14203 | 70.000 | 1.300 | 14.000 | 49.000 | 30.800 | 5.000 |
-| 2019 | 19481 | 13595 | 69.800 | 1.500 | 13.800 | 50.600 | 30.000 | 4.100 |
-| 2020 | 14860 | 9624 | 64.800 | 1.000 | 15.500 | 51.600 | 27.600 | 4.200 |
-| 2021 | 16207 | 10495 | 64.800 | 2.200 | 15.700 | 51.700 | 26.400 | 4.000 |
-| 2022 | 16025 | 10207 | 63.700 | 1.400 | 15.600 | 52.300 | 27.700 | 3.000 |
+| YEAR | visits | labelled | labelled_% | L1_% | L2_% | L3_% | L4_% | L5_% | critical_% (all visits) | admitted_% (all visits) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2015 | 21061 | 15093 | 71.700 | 1.400 | 10.500 | 43.800 | 37.400 | 6.900 | 2.100 | 10.500 |
+| 2016 | 19467 | 13814 | 71.000 | 0.800 | 11.100 | 47.200 | 34.700 | 6.200 | 2.300 | 10.000 |
+| 2017 | 16709 | 12210 | 73.100 | 1.200 | 12.600 | 47.200 | 33.600 | 5.500 | 2.400 | 11.600 |
+| 2018 | 20291 | 14203 | 70.000 | 1.300 | 14.000 | 49.000 | 30.800 | 5.000 | 2.800 | 13.700 |
+| 2019 | 19481 | 13595 | 69.800 | 1.500 | 13.800 | 50.600 | 30.000 | 4.100 | 2.500 | 12.600 |
+| 2020 | 14860 | 9624 | 64.800 | 1.000 | 15.500 | 51.600 | 27.600 | 4.200 | 4.100 | 14.900 |
+| 2021 | 16207 | 10495 | 64.800 | 2.200 | 15.700 | 51.700 | 26.400 | 4.000 | 3.200 | 14.500 |
+| 2022 | 16025 | 10207 | 63.700 | 1.400 | 15.600 | 52.300 | 27.700 | 3.000 | 3.700 | 14.500 |
 
 Visits without a usable triage level are excluded. How they differ (all years):
 
@@ -47,6 +47,13 @@ Effect of the cost-sensitive rule on the same visits (weight 2, chosen on develo
 | overtriage | +0.119 (+0.111 to +0.128) |
 | recall_L1 | +0.022 (+0.000 to +0.049) |
 | high_acuity_sensitivity | +0.183 (+0.163 to +0.203) |
+
+How well the model's probabilities rank the nurse's high-acuity patients, whatever level it then assigns:
+
+| task | patients | AUC | average precision |
+|---|---|---|---|
+| Level 1 vs the rest | 139 | 0.797 (0.738 to 0.859) | 0.215 (0.138 to 0.314) |
+| Level 1-2 vs the rest | 1734 | 0.819 (0.801 to 0.835) | 0.517 (0.472 to 0.559) |
 
 Survey-weighted (PATWT) national estimates:
 
@@ -140,22 +147,22 @@ Patients the nurse placed at Level 3 in 2022, split by the admission model's ris
 
 Triage columns use the cost-sensitive (under-triage x2) level; admission columns use the outcome model. Race/ethnicity and payer are not model inputs.
 
-| group | visits | mean nurse level | mean model level | undertriage | overtriage | high_acuity_sensitivity | admission AUC | admission observed/expected |
-|---|---|---|---|---|---|---|---|---|
-| all | 10207 | 3.154 | 2.989 | 0.130 | 0.281 | 0.451 | 0.841 | 1.047 |
-| age under 18 | 2046 | 3.419 | 3.259 | 0.154 | 0.304 | 0.325 | 0.808 | 1.240 |
-| age 18-64 | 6070 | 3.156 | 2.973 | 0.119 | 0.287 | 0.428 | 0.825 | 1.078 |
-| age 65+ | 2091 | 2.886 | 2.770 | 0.138 | 0.239 | 0.541 | 0.790 | 0.982 |
-| female | 5356 | 3.157 | 2.995 | 0.120 | 0.272 | 0.418 | 0.843 | 1.031 |
-| male | 4851 | 3.150 | 2.981 | 0.141 | 0.290 | 0.481 | 0.837 | 1.062 |
-| non-Hispanic White | 5599 | 3.129 | 2.967 | 0.126 | 0.273 | 0.465 | 0.836 | 1.049 |
-| non-Hispanic Black | 2438 | 3.180 | 2.996 | 0.135 | 0.299 | 0.467 | 0.839 | 0.946 |
-| Hispanic | 1741 | 3.210 | 3.053 | 0.134 | 0.284 | 0.349 | 0.852 | 1.123 |
-| non-Hispanic other | 429 | 3.096 | 2.963 | 0.135 | 0.261 | 0.494 | 0.861 | 1.302 |
-| payer: private | 2519 | 3.143 | 3.021 | 0.135 | 0.248 | 0.404 | 0.821 | 1.186 |
-| payer: Medicare | 2154 | 2.901 | 2.781 | 0.139 | 0.246 | 0.540 | 0.794 | 0.989 |
-| payer: Medicaid/CHIP | 3950 | 3.262 | 3.061 | 0.126 | 0.309 | 0.420 | 0.836 | 1.046 |
-| payer: self-pay | 519 | 3.287 | 3.073 | 0.123 | 0.322 | 0.360 | 0.823 | 0.941 |
+| group | visits | mean nurse level | mean model level | undertriage | overtriage | high_acuity_sensitivity | critical outcomes | critical AUC | admission AUC | admission observed/expected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| all | 10207 | 3.154 | 2.989 | 0.130 | 0.281 | 0.451 | 415 | 0.838 | 0.841 | 1.047 |
+| age under 18 | 2046 | 3.419 | 3.259 | 0.154 | 0.304 | 0.325 | 29 | 0.853 | 0.808 | 1.240 |
+| age 18-64 | 6070 | 3.156 | 2.973 | 0.119 | 0.287 | 0.428 | 202 | 0.835 | 0.825 | 1.078 |
+| age 65+ | 2091 | 2.886 | 2.770 | 0.138 | 0.239 | 0.541 | 184 | 0.749 | 0.790 | 0.982 |
+| female | 5356 | 3.157 | 2.995 | 0.120 | 0.272 | 0.418 | 193 | 0.856 | 0.843 | 1.031 |
+| male | 4851 | 3.150 | 2.981 | 0.141 | 0.290 | 0.481 | 222 | 0.820 | 0.837 | 1.062 |
+| non-Hispanic White | 5599 | 3.129 | 2.967 | 0.126 | 0.273 | 0.465 | 272 | 0.818 | 0.836 | 1.049 |
+| non-Hispanic Black | 2438 | 3.180 | 2.996 | 0.135 | 0.299 | 0.467 | 72 | 0.877 | 0.839 | 0.946 |
+| Hispanic | 1741 | 3.210 | 3.053 | 0.134 | 0.284 | 0.349 | 43 | 0.854 | 0.852 | 1.123 |
+| non-Hispanic other | 429 | 3.096 | 2.963 | 0.135 | 0.261 | 0.494 | 28 | 0.849 | 0.861 | 1.302 |
+| payer: private | 2519 | 3.143 | 3.021 | 0.135 | 0.248 | 0.404 | 103 | 0.828 | 0.821 | 1.186 |
+| payer: Medicare | 2154 | 2.901 | 2.781 | 0.139 | 0.246 | 0.540 | 170 | 0.783 | 0.794 | 0.989 |
+| payer: Medicaid/CHIP | 3950 | 3.262 | 3.061 | 0.126 | 0.309 | 0.420 | 94 | 0.849 | 0.836 | 1.046 |
+| payer: self-pay | 519 | 3.287 | 3.073 | 0.123 | 0.322 | 0.360 | 10 | 0.874 | 0.823 | 0.941 |
 
 ## 6 Robustness
 
@@ -189,13 +196,13 @@ Effect of pooling more years (tested on 2022):
 
 Temporal validation (trained on every year before the test year):
 
-| test year | training visits | log_loss | weighted_kappa | high_acuity_sensitivity (cost rule) | critical AUC | admitted AUC |
-|---|---|---|---|---|---|---|
-| 2018 | 41117 | 1.012 | 0.424 | 0.348 | 0.847 | 0.836 |
-| 2019 | 55320 | 0.957 | 0.456 | 0.390 | 0.852 | 0.845 |
-| 2020 | 68915 | 0.941 | 0.460 | 0.447 | 0.867 | 0.843 |
-| 2021 | 78539 | 0.975 | 0.442 | 0.427 | 0.849 | 0.847 |
-| 2022 | 89034 | 0.929 | 0.463 | 0.451 | 0.849 | 0.834 |
+| test year | training visits | log_loss | weighted_kappa | high_acuity_sensitivity (cost rule) | critical AUC | critical observed/expected | admitted AUC | admitted observed/expected |
+|---|---|---|---|---|---|---|---|---|
+| 2018 | 41117 | 1.012 | 0.424 | 0.348 | 0.847 | 1.114 | 0.836 | 1.165 |
+| 2019 | 55320 | 0.957 | 0.456 | 0.390 | 0.852 | 1.014 | 0.845 | 1.036 |
+| 2020 | 68915 | 0.941 | 0.460 | 0.447 | 0.867 | 1.348 | 0.843 | 1.064 |
+| 2021 | 78539 | 0.975 | 0.442 | 0.427 | 0.849 | 1.049 | 0.847 | 1.046 |
+| 2022 | 89034 | 0.929 | 0.463 | 0.451 | 0.849 | 1.223 | 0.834 | 1.052 |
 
 Share of total attribution by input, mean absolute SHAP value on 3,000 visits from 2022 (top 15 for critical outcome):
 

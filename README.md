@@ -53,16 +53,22 @@ Flagging the highest-risk Level 3-5 patients, with cut-offs fixed on earlier yea
 What this shows:
 
 - **Arrival data reproduces nurse triage only moderately.** Reason for visit carries most of the signal;
-  removing vital signs costs little. The model finds about 1 in 10 Level 1 patients.
+  removing vital signs costs little. The model finds about 1 in 10 Level 1 patients, although its probabilities
+  rank them well (AUC 0.80 for Level 1, 0.82 for Level 1-2): the information is there, the level cut-offs are hard to hit.
 - **A model that copies the nurse does not beat the nurse.** Its level ranks outcomes worse than the nurse's own level.
 - **A model trained on outcomes adds information the nurse's level does not carry**, and the two together are best.
   On the decision curve it gives more net benefit than acting on nurse Level 1-2 at risk thresholds of 2%, 5%, 10% and 20%.
 - **Lower under-triage is a trade, not a free gain.** The cost-sensitive rule cuts under-triage by 10 points and
   raises over-triage by 12.
-- **Triage-level probabilities are well calibrated** on the later year (expected calibration error 0.01). The critical-outcome
-  risk runs low in 2022 (observed/expected 1.22) because critical outcomes were more common than in earlier years.
-- **Results hold year by year.** Training on all earlier years and testing on each of 2018-2022 gives critical-outcome
-  AUC 0.85-0.87 and kappa 0.42-0.46.
+- **Triage-level probabilities are well calibrated** on the later year (expected calibration error 0.01).
+- **Ranking holds year by year; the risk level drifts.** Training on all earlier years and testing on each of 2018-2022
+  gives critical-outcome AUC 0.85-0.87 and kappa 0.42-0.46. But critical outcomes rose from 2.1-2.8% of visits in
+  2015-2019 to 3.2-4.1% from 2020, so the critical-outcome risk runs low in 2020 (observed/expected 1.35) and 2022 (1.22).
+  Recalibrating on the latest year helped in some years and hurt in others, so it is not used; a deployment needs local
+  recalibration and monitoring.
+- **One all-ages model serves children as well as adults.** For under-18s the critical-outcome AUC is 0.85-0.86; a
+  children-only model and age-relative inputs were tested and were no better. The weakest group is patients 65 and
+  over (critical-outcome AUC 0.75).
 - **More years help.** Training on 2021 alone gives kappa 0.35; on 2015-2021, 0.41.
 - **Validation choice matters.** Random folds give a rosier picture than hospital-held-out folds.
 
@@ -79,6 +85,7 @@ triage/
   train.py         task 1: hospital-held-out tuning, model selection, 2022 test
   outcomes.py      task 2: outcome models trained on all visits
   analysis.py      cohort, calibration, outcome comparison, alert, fairness, robustness
+  experiments.py   two ideas tested and not adopted (children-only model, yearly recalibration)
   export_ui.py     export the selected models as JSON for the browser UI
 ui/                browser UI (index.html, triage.js, model.json)
 tests/             unit tests and the browser-vs-Python parity check
@@ -96,12 +103,13 @@ python -m triage.data          # ~1 min  download 2015-2022 from the CDC, build 
 python -m triage.train         # ~16 min task 1: tune, select, test on 2022
 python -m triage.outcomes      # ~7 min  task 2: outcome models
 python -m triage.analysis      # ~18 min validation report
+python -m triage.experiments   # ~4 min  the two negative-result experiments
 python -m triage.export_ui     # ~1 min  models for the browser UI
 python -m pytest               # unit tests
 node tests/ui_parity.js        # browser code must match Python
 ```
 
-All randomness uses seed 42. The UI is a static page: serve the `ui/` folder with any web server
+`python -m triage` runs the first six steps in order. All randomness uses seed 42. The UI is a static page: serve the `ui/` folder with any web server
 (`python -m http.server --directory ui`) and open it.
 
 ## Methods in brief

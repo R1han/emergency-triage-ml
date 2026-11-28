@@ -75,7 +75,8 @@ def main() -> None:
     by_year = pd.DataFrame({"visits": pooled.groupby("YEAR").size(), "labelled": lab.groupby("YEAR").size()})
     by_year["labelled_%"] = 100 * by_year.labelled / by_year.visits
     levels = pd.crosstab(lab.YEAR, lab[ft.TARGET].astype(int), normalize="index") * 100
-    by_year = by_year.join(levels.rename(columns=lambda l: f"L{l}_%")).round(1).reset_index()
+    by_year = by_year.join(levels.rename(columns=lambda l: f"L{l}_%"))
+    by_year = by_year.join((100 * pooled_out.groupby(pooled.YEAR).mean()).rename(columns=lambda o: f"{o}_% (all visits)")).round(1).reset_index()
     by_year.to_csv(OUT / "cohort_by_year.csv", index=False)
     status = code.map(lambda c: "triage level recorded" if c in ft.LEVELS else
                       {-8: "unknown (-8)", 7: "hospital does not triage (7)", 0: "no triage (0)", -9: "blank (-9)"}[c])
@@ -93,6 +94,7 @@ def main() -> None:
     # ================= 2 performance on the 2022 test set
     print("2 performance ...")
     headline = lambda y, p: [md.decision_metrics(y, p)[k] for k in HEADLINE]
+    rank = lambda y, x: [roc_auc_score(y, x), average_precision_score(y, x)]
     rows, preds = [], {m: saved[f"test__{m}"].argmax(1) for m in md.MODELS}
     preds = {**{f"{m}, most likely level": p for m, p in preds.items()}, f"{name}, {rule}": decide(p_te)}
     for label, p in preds.items():
@@ -106,6 +108,12 @@ def main() -> None:
     national = pd.DataFrame([{"decision": d, **{k: md.decision_metrics(y_te, p, lab_te.PATWT)[k] for k in HEADLINE}}
                              for d, p in [("most likely level", base), (rule, decide(p_te))]])
     national.to_csv(OUT / "test_metrics_survey_weighted.csv", index=False)
+    # Ranking, separate from where the level cut-offs fall: can the model's probabilities pick out the urgent patients?
+    acuity = []
+    for label, truth, score in [("Level 1 vs the rest", y_te == 0, p_te[:, 0]), ("Level 1-2 vs the rest", y_te <= 1, p_te[:, :2].sum(1))]:
+        e, lo, hi = md.cluster_bootstrap(rank, h_te, truth, score)
+        acuity.append({"task": label, "patients": int(truth.sum()), "AUC": with_ci(e[0], lo[0], hi[0]), "average precision": with_ci(e[1], lo[1], hi[1])})
+    acuity = pd.DataFrame(acuity); acuity.to_csv(OUT / "high_acuity_ranking.csv", index=False)
 
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.6))
     for ax, (label, p) in zip(axes, [("most likely level", base), (rule, decide(p_te))]):
@@ -136,6 +144,7 @@ def main() -> None:
               "Agreement with the triage nurse. Under-triage = model less urgent than the nurse.", "", table(perf), "",
               f"Effect of the cost-sensitive rule on the same visits (weight {uw:g}, chosen on development data as the "
               f"lowest under-triage with over-triage within {train.OVERTRIAGE_LIMIT:.0%}):", "", table(change), "",
+              "How well the model's probabilities rank the nurse's high-acuity patients, whatever level it then assigns:", "", table(acuity), "",
               "Survey-weighted (PATWT) national estimates:", "", table(national), ""]
 
     # ================= 3 calibration
@@ -164,7 +173,6 @@ def main() -> None:
     te_all = ~dev_all
     in_lab = has[te_all]                       # which 2022 visits have a triage level (same order as y_te)
     nurse_te = y_te + 1.0
-    rank = lambda y, x: [roc_auc_score(y, x), average_precision_score(y, x)]
     auc_rows, risk, risk_nurse, cal_rows = [], {}, {}, []
     fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.8))
     for ax, o in zip(axes, ["critical", "admitted"]):
@@ -273,6 +281,7 @@ def main() -> None:
         d = md.decision_metrics(y_te[m], pred_rule[m])
         fair.append({"group": g, "visits": int(m.sum()), "mean nurse level": float(y_te[m].mean() + 1), "mean model level": float(pred_rule[m].mean() + 1),
                      "undertriage": d["undertriage"], "overtriage": d["overtriage"], "high_acuity_sensitivity": d["high_acuity_sensitivity"],
+                     "critical outcomes": int(crit[m].sum()), "critical AUC": float(roc_auc_score(crit[m], risk["critical"][m])),
                      "admission AUC": float(roc_auc_score(adm[m], risk["admitted"][m])),
                      "admission observed/expected": float(adm[m].mean() / risk["admitted"][m].mean())})
     fair = pd.DataFrame(fair); fair.to_csv(OUT / "fairness.csv", index=False)
@@ -320,6 +329,7 @@ def main() -> None:
             t = out_all[o].to_numpy()
             r = md.build(name, osel[o]).fit(X_all[tr], t[tr]).predict_proba(X_all[te])[:, 1]
             row[f"{o} AUC"] = float(roc_auc_score(t[te], r))
+            row[f"{o} observed/expected"] = float(t[te].mean() / r.mean())
         rolling.append(row)
     rolling = pd.DataFrame(rolling); rolling.to_csv(OUT / "temporal_validation.csv", index=False)
 

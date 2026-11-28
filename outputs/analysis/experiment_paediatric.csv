@@ -1,0 +1,9 @@
+outcome,model,children,events,AUC,average precision,observed/expected,log_loss
+critical,all-ages model (used),27742,249,0.8616,0.1259,1.0051,0.041
+critical,all-ages model + age-relative inputs,27742,249,0.8572,0.1336,1.0266,0.0411
+critical,children-only model,27742,249,0.7838,0.0629,1.5387,0.0493
+critical,children-only model + age-relative inputs,27742,249,0.8,0.0702,1.5529,0.0485
+admitted,all-ages model (used),27742,1333,0.8092,0.2367,1.0361,0.1602
+admitted,all-ages model + age-relative inputs,27742,1333,0.8117,0.232,1.0372,0.1601
+admitted,children-only model,27742,1333,0.7727,0.19,1.2286,0.1739
+admitted,children-only model + age-relative inputs,27742,1333,0.7737,0.1888,1.2512,0.1745

@@ -1,0 +1,17 @@
+outcome,predicted year,risk,observed/expected,calibration slope,Brier score,log_loss
+critical,2019,as trained (used),1.0143,0.8703,0.0219,0.0922
+critical,2019,recalibrated on the latest training year,0.9265,1.0221,0.0217,0.0918
+critical,2020,as trained (used),1.348,0.9467,0.0334,0.1297
+critical,2020,recalibrated on the latest training year,1.3575,1.0976,0.0335,0.1299
+critical,2021,as trained (used),1.0486,0.874,0.0276,0.1115
+critical,2021,recalibrated on the latest training year,0.8158,0.9356,0.0278,0.112
+critical,2022,as trained (used),1.2228,0.8932,0.0315,0.1258
+critical,2022,recalibrated on the latest training year,1.1603,1.0206,0.0314,0.125
+admitted,2019,as trained (used),1.0363,0.9407,0.0836,0.2807
+admitted,2019,recalibrated on the latest training year,0.922,1.0543,0.0835,0.2812
+admitted,2020,as trained (used),1.0641,0.9388,0.0945,0.3119
+admitted,2020,recalibrated on the latest training year,1.0342,0.9918,0.0944,0.3112
+admitted,2021,as trained (used),1.0458,0.9797,0.091,0.302
+admitted,2021,recalibrated on the latest training year,0.9885,1.0566,0.091,0.302
+admitted,2022,as trained (used),1.0525,0.9294,0.0943,0.3125
+admitted,2022,recalibrated on the latest training year,1.0023,0.9524,0.0942,0.3119
