@@ -124,6 +124,14 @@ Second-look alert. Of the 415 patients with a critical outcome in 2022, 185 were
 | 10% | 3.5% | 11.7 (10.5 to 12.9) | 0.503 (0.413 to 0.592) | 0.093 (0.064 to 0.124) | 10.699 |
 | 20% | 1.9% | 23.6 (21.9 to 25.4) | 0.746 (0.672 to 0.817) | 0.069 (0.050 to 0.089) | 14.493 |
 
+The 10% alert by age group (one cut-off for everyone):
+
+| age | Level 3-5 patients | critical among them | alerts per 100 patients | critical patients caught | alerts that are critical |
+|---|---|---|---|---|---|
+| under 18 | 1834 | 14 | 2.617 | 0.286 | 0.083 |
+| 18-64 | 5091 | 92 | 8.800 | 0.457 | 0.094 |
+| 65 and over | 1548 | 79 | 32.235 | 0.595 | 0.094 |
+
 Outcome-based under-triage (share of patients with the outcome who were given Level 3-5):
 
 | outcome | patients | triaged by | given Level 3-5 |
@@ -147,22 +155,22 @@ Patients the nurse placed at Level 3 in 2022, split by the admission model's ris
 
 Triage columns use the cost-sensitive (under-triage x2) level; admission columns use the outcome model. Race/ethnicity and payer are not model inputs.
 
-| group | visits | mean nurse level | mean model level | undertriage | overtriage | high_acuity_sensitivity | critical outcomes | critical AUC | admission AUC | admission observed/expected |
-|---|---|---|---|---|---|---|---|---|---|---|
-| all | 10207 | 3.154 | 2.989 | 0.130 | 0.281 | 0.451 | 415 | 0.838 | 0.841 | 1.047 |
-| age under 18 | 2046 | 3.419 | 3.259 | 0.154 | 0.304 | 0.325 | 29 | 0.853 | 0.808 | 1.240 |
-| age 18-64 | 6070 | 3.156 | 2.973 | 0.119 | 0.287 | 0.428 | 202 | 0.835 | 0.825 | 1.078 |
-| age 65+ | 2091 | 2.886 | 2.770 | 0.138 | 0.239 | 0.541 | 184 | 0.749 | 0.790 | 0.982 |
-| female | 5356 | 3.157 | 2.995 | 0.120 | 0.272 | 0.418 | 193 | 0.856 | 0.843 | 1.031 |
-| male | 4851 | 3.150 | 2.981 | 0.141 | 0.290 | 0.481 | 222 | 0.820 | 0.837 | 1.062 |
-| non-Hispanic White | 5599 | 3.129 | 2.967 | 0.126 | 0.273 | 0.465 | 272 | 0.818 | 0.836 | 1.049 |
-| non-Hispanic Black | 2438 | 3.180 | 2.996 | 0.135 | 0.299 | 0.467 | 72 | 0.877 | 0.839 | 0.946 |
-| Hispanic | 1741 | 3.210 | 3.053 | 0.134 | 0.284 | 0.349 | 43 | 0.854 | 0.852 | 1.123 |
-| non-Hispanic other | 429 | 3.096 | 2.963 | 0.135 | 0.261 | 0.494 | 28 | 0.849 | 0.861 | 1.302 |
-| payer: private | 2519 | 3.143 | 3.021 | 0.135 | 0.248 | 0.404 | 103 | 0.828 | 0.821 | 1.186 |
-| payer: Medicare | 2154 | 2.901 | 2.781 | 0.139 | 0.246 | 0.540 | 170 | 0.783 | 0.794 | 0.989 |
-| payer: Medicaid/CHIP | 3950 | 3.262 | 3.061 | 0.126 | 0.309 | 0.420 | 94 | 0.849 | 0.836 | 1.046 |
-| payer: self-pay | 519 | 3.287 | 3.073 | 0.123 | 0.322 | 0.360 | 10 | 0.874 | 0.823 | 0.941 |
+| group | visits | mean nurse level | mean model level | undertriage | overtriage | high_acuity_sensitivity | critical outcomes | critical AUC | critical observed/expected | admission AUC | admission observed/expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| all | 10207 | 3.154 | 2.989 | 0.130 | 0.281 | 0.451 | 415 | 0.838 | 1.300 | 0.841 | 1.047 |
+| age under 18 | 2046 | 3.419 | 3.259 | 0.154 | 0.304 | 0.325 | 29 | 0.853 | 1.352 | 0.808 | 1.240 |
+| age 18-64 | 6070 | 3.156 | 2.973 | 0.119 | 0.287 | 0.428 | 202 | 0.835 | 1.390 | 0.825 | 1.078 |
+| age 65+ | 2091 | 2.886 | 2.770 | 0.138 | 0.239 | 0.541 | 184 | 0.749 | 1.207 | 0.790 | 0.982 |
+| female | 5356 | 3.157 | 2.995 | 0.120 | 0.272 | 0.418 | 193 | 0.856 | 1.281 | 0.843 | 1.031 |
+| male | 4851 | 3.150 | 2.981 | 0.141 | 0.290 | 0.481 | 222 | 0.820 | 1.317 | 0.837 | 1.062 |
+| non-Hispanic White | 5599 | 3.129 | 2.967 | 0.126 | 0.273 | 0.465 | 272 | 0.818 | 1.425 | 0.836 | 1.049 |
+| non-Hispanic Black | 2438 | 3.180 | 2.996 | 0.135 | 0.299 | 0.467 | 72 | 0.877 | 1.004 | 0.839 | 0.946 |
+| Hispanic | 1741 | 3.210 | 3.053 | 0.134 | 0.284 | 0.349 | 43 | 0.854 | 1.122 | 0.852 | 1.123 |
+| non-Hispanic other | 429 | 3.096 | 2.963 | 0.135 | 0.261 | 0.494 | 28 | 0.849 | 1.530 | 0.861 | 1.302 |
+| payer: private | 2519 | 3.143 | 3.021 | 0.135 | 0.248 | 0.404 | 103 | 0.828 | 1.761 | 0.821 | 1.186 |
+| payer: Medicare | 2154 | 2.901 | 2.781 | 0.139 | 0.246 | 0.540 | 170 | 0.783 | 1.182 | 0.794 | 0.989 |
+| payer: Medicaid/CHIP | 3950 | 3.262 | 3.061 | 0.126 | 0.309 | 0.420 | 94 | 0.849 | 1.172 | 0.836 | 1.046 |
+| payer: self-pay | 519 | 3.287 | 3.073 | 0.123 | 0.322 | 0.360 | 10 | 0.874 | 1.054 | 0.823 | 0.941 |
 
 ## 6 Robustness
 

@@ -31,6 +31,7 @@ COLUMNS = [
     "ADMIT", "DIEDED", "DOA", "HDSTAT", "ADMITHOS", "OBSHOS", "TRANOTH",         # outcomes: never model inputs
     "RACERETH", "PAYTYPER",                                                      # fairness audit only: never model inputs
     "HOSPCODE", "PATWT", "CSTRATM", "CPSUM",                                     # survey design
+    "REGION", "MSA", "VMONTH",                                                   # hospital context and month
 ]
 
 

@@ -3,12 +3,14 @@
   1 Children   age-relative inputs (infant age in days, vital signs relative to the age limit, infant fever)
                and a children-only model, against the single all-ages model
   2 Drift      recalibrating the risk on the latest training year before predicting the next year
+  3 Over 65    blood-pressure-derived inputs, a third reason for visit, hospital region / metropolitan
+               area / month, and a 65-and-over-only model, against the single all-ages model
 
 Everything here is evaluated with hospitals held out; the 2022 test year enters only as the last
 "next year" of the drift check.
 
 Run (after triage.outcomes):  python -m triage.experiments
-  -> outputs/analysis/experiment_paediatric.csv, experiment_recalibration.csv
+  -> outputs/analysis/experiment_paediatric.csv, experiment_recalibration.csv, experiment_over_65.csv
 """
 from __future__ import annotations
 
@@ -86,6 +88,34 @@ def main() -> None:
     drift = pd.DataFrame(rows).round(4)
     drift.to_csv(OUT / "experiment_recalibration.csv", index=False)
     print(drift.to_string(index=False))
+
+    # ---------------- 3 patients 65 and over
+    old = (visits.AGE >= 65).to_numpy()
+    Xh = X.assign(MAP=(X.BPSYS + 2 * X.BPDIAS) / 3, PULSE_PRESSURE=X.BPSYS - X.BPDIAS, RFV3_3D=ft._rfv_3d(visits["RFV3"]))
+    Xc = Xh.assign(**{c: ft._category(visits[c]) for c in ["REGION", "MSA", "VMONTH"]})
+    haemo = dict(numeric=[*ft.NUMERIC_FEATURES, "MAP", "PULSE_PRESSURE"], categorical=[*ft.CATEGORICAL_FEATURES, "RFV3_3D"])
+    context = dict(numeric=haemo["numeric"], categorical=[*haemo["categorical"], "REGION", "MSA", "VMONTH"])
+    rows = []
+    for o in outcomes.OUTCOMES:
+        y, elders = outcome[o].to_numpy(), dev & old
+        variants = {"all-ages model (used)": saved[f"oof__{o}"][old[dev]],
+                    "+ mean arterial pressure, pulse pressure, third reason": oof(model(o, **haemo), Xh[dev], y[dev], hospitals[dev])[old[dev]],
+                    "+ those and region, metropolitan area, month": oof(model(o, **context), Xc[dev], y[dev], hospitals[dev])[old[dev]],
+                    "65-and-over-only model": oof(model(o), X[elders], y[elders], hospitals[elders])}
+        for label, p in variants.items():
+            rows.append({"outcome": o, "model": label, "patients 65+": int(elders.sum()), "events": int(y[elders].sum()),
+                         "AUC": roc_auc_score(y[elders], p), "average precision": average_precision_score(y[elders], p),
+                         "observed/expected": y[elders].mean() / p.mean(), "log_loss": md.log_loss(y[elders], p)})
+        for lo, hi in [(65, 74), (75, 84), (85, 200)]:            # ranking gets harder with age
+            band = old[dev] & (visits.AGE.to_numpy()[dev] >= lo) & (visits.AGE.to_numpy()[dev] <= hi)
+            p = saved[f"oof__{o}"][band]
+            rows.append({"outcome": o, "model": f"all-ages model, age {lo}-{hi}" if hi < 200 else "all-ages model, age 85 and over",
+                         "patients 65+": int(band.sum()), "events": int(y[dev][band].sum()), "AUC": roc_auc_score(y[dev][band], p),
+                         "average precision": average_precision_score(y[dev][band], p),
+                         "observed/expected": y[dev][band].mean() / p.mean(), "log_loss": md.log_loss(y[dev][band], p)})
+    elderly = pd.DataFrame(rows).round(4)
+    elderly.to_csv(OUT / "experiment_over_65.csv", index=False)
+    print(elderly.to_string(index=False))
     print(f"done in {time.time() - t0:.0f}s -> {OUT}")
 
 

@@ -239,6 +239,15 @@ def main() -> None:
                            "critical patients caught": with_ci(e[1], lo[1], hi[1]), "alerts that are critical": with_ci(e[2], lo[2], hi[2]),
                            "alerts per critical patient found": float(1 / e[2])})
     alerts = pd.DataFrame(alert_rows); alerts.to_csv(OUT / "second_look_alert.csv", index=False)
+    # The same alert (10% planned rate, one cut-off for everyone) by age group
+    cutoff, age_te = float(np.quantile(dev_risk, 0.90)), pd.to_numeric(lab_te.AGE).to_numpy()
+    alert_age = []
+    for label, m in [("under 18", age_te < 18), ("18-64", (age_te >= 18) & (age_te < 65)), ("65 and over", age_te >= 65)]:
+        m = m & te_low
+        rate, caught, precise = md.alert_metrics(crit[m], risk_nurse["critical"][m], cutoff)
+        alert_age.append({"age": label, "Level 3-5 patients": int(m.sum()), "critical among them": int(crit[m].sum()),
+                          "alerts per 100 patients": 100 * rate, "critical patients caught": caught, "alerts that are critical": precise})
+    alert_age = pd.DataFrame(alert_age); alert_age.to_csv(OUT / "second_look_alert_by_age.csv", index=False)
 
     # Outcome-based under-triage: patients with a bad outcome who were given a low-priority level (3-5)
     low_rows = []
@@ -263,7 +272,7 @@ def main() -> None:
               "Decision curve, critical outcome: net benefit per 1,000 patients of each way of deciding whom to act on:", "", table(dca), "",
               f"Second-look alert. Of the {int(crit.sum())} patients with a critical outcome in 2022, {int(crit[te_low].sum())} were given "
               f"Level 3-5 by the nurse. The alert flags Level 3-5 patients whose risk (outcome model + nurse level) passes a cut-off fixed on development data:", "",
-              table(alerts), "",
+              table(alerts), "", "The 10% alert by age group (one cut-off for everyone):", "", table(alert_age), "",
               "Outcome-based under-triage (share of patients with the outcome who were given Level 3-5):", "", table(low), "",
               "Patients the nurse placed at Level 3 in 2022, split by the admission model's risk:", "", table(hidden), ""]
 
@@ -282,6 +291,7 @@ def main() -> None:
         fair.append({"group": g, "visits": int(m.sum()), "mean nurse level": float(y_te[m].mean() + 1), "mean model level": float(pred_rule[m].mean() + 1),
                      "undertriage": d["undertriage"], "overtriage": d["overtriage"], "high_acuity_sensitivity": d["high_acuity_sensitivity"],
                      "critical outcomes": int(crit[m].sum()), "critical AUC": float(roc_auc_score(crit[m], risk["critical"][m])),
+                     "critical observed/expected": float(crit[m].mean() / risk["critical"][m].mean()),
                      "admission AUC": float(roc_auc_score(adm[m], risk["admitted"][m])),
                      "admission observed/expected": float(adm[m].mean() / risk["admitted"][m].mean())})
     fair = pd.DataFrame(fair); fair.to_csv(OUT / "fairness.csv", index=False)

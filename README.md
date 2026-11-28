@@ -67,8 +67,13 @@ What this shows:
   Recalibrating on the latest year helped in some years and hurt in others, so it is not used; a deployment needs local
   recalibration and monitoring.
 - **One all-ages model serves children as well as adults.** For under-18s the critical-outcome AUC is 0.85-0.86; a
-  children-only model and age-relative inputs were tested and were no better. The weakest group is patients 65 and
-  over (critical-outcome AUC 0.75).
+  children-only model and age-relative inputs were tested and were no better.
+- **Ranking is hardest among patients 65 and over** (critical-outcome AUC 0.75 in 2022; 0.82 at 65-74 falling to 0.74 at 85
+  and over on development data). A 65-and-over-only model, blood-pressure-derived inputs, a third reason for visit and
+  hospital region and month were tested; none moved it by more than 0.004. Their common complaints (shortness of breath,
+  chest pain, abdominal pain) need tests done after arrival to tell apart. The alert still works for them: with one
+  cut-off for everyone it catches 59% of their missed critical cases, at the same precision as for younger adults
+  (9% of alerts are critical), but it fires for 32 in 100 of them against 9 in 100 adults under 65.
 - **More years help.** Training on 2021 alone gives kappa 0.35; on 2015-2021, 0.41.
 - **Validation choice matters.** Random folds give a rosier picture than hospital-held-out folds.
 
@@ -85,7 +90,7 @@ triage/
   train.py         task 1: hospital-held-out tuning, model selection, 2022 test
   outcomes.py      task 2: outcome models trained on all visits
   analysis.py      cohort, calibration, outcome comparison, alert, fairness, robustness
-  experiments.py   two ideas tested and not adopted (children-only model, yearly recalibration)
+  experiments.py   ideas tested and not adopted (children-only and over-65 variants, yearly recalibration)
   export_ui.py     export the selected models as JSON for the browser UI
 ui/                browser UI (index.html, triage.js, model.json)
 tests/             unit tests and the browser-vs-Python parity check
@@ -103,7 +108,7 @@ python -m triage.data          # ~1 min  download 2015-2022 from the CDC, build 
 python -m triage.train         # ~16 min task 1: tune, select, test on 2022
 python -m triage.outcomes      # ~7 min  task 2: outcome models
 python -m triage.analysis      # ~18 min validation report
-python -m triage.experiments   # ~4 min  the two negative-result experiments
+python -m triage.experiments   # ~7 min  the negative-result experiments
 python -m triage.export_ui     # ~1 min  models for the browser UI
 python -m pytest               # unit tests
 node tests/ui_parity.js        # browser code must match Python
