@@ -248,6 +248,26 @@ def main() -> None:
         alert_age.append({"age": label, "Level 3-5 patients": int(m.sum()), "critical among them": int(crit[m].sum()),
                           "alerts per 100 patients": 100 * rate, "critical patients caught": caught, "alerts that are critical": precise})
     alert_age = pd.DataFrame(alert_age); alert_age.to_csv(OUT / "second_look_alert_by_age.csv", index=False)
+    # Would age-specific cut-offs do better? All cut-offs come from development data.
+    band_of = lambda a: np.select([a < 18, a < 65], [0, 1], 2)
+    b_dev, b_te = band_of(pd.to_numeric(lab[dev].AGE).to_numpy())[dev_low], band_of(age_te)[te_low]
+    r_te, c_te = risk_nurse["critical"][te_low], crit[te_low]
+    policies = {"one cut-off for everyone (used)": [cutoff] * 3,
+                "same alert rate in every age group": [float(np.quantile(dev_risk[b_dev == b], 0.90)) for b in range(3)],
+                "one cut-off, 65 and over capped at 20 alerts per 100": [cutoff, cutoff, max(cutoff, float(np.quantile(dev_risk[b_dev == 2], 0.80)))]}
+    fired = {p: r_te >= np.asarray(cuts)[b_te] for p, cuts in policies.items()}
+    # the capped policy's alert volume, spent with one cut-off instead
+    volume = int(fired["one cut-off, 65 and over capped at 20 alerts per 100"].sum())
+    fired[f"one cut-off for everyone, raised to the capped policy's {volume} alerts"] = r_te >= np.sort(r_te)[-volume]
+    base_fired = fired["one cut-off for everyone (used)"]
+    policy_rows = []
+    for p, f in fired.items():
+        d = md.cluster_bootstrap(lambda c, a, b: b[c].mean() - a[c].mean(), h_te[te_low], c_te, base_fired, f)
+        policy_rows.append({"alert policy": p, "alerts per 100 patients": 100 * f.mean(), "critical patients caught": f[c_te].mean(),
+                            "alerts that are critical": c_te[f].mean(), "caught, 65 and over": f[c_te & (b_te == 2)].mean(),
+                            "alerts per 100, 65 and over": 100 * f[b_te == 2].mean(),
+                            "change in caught vs one cut-off": "-" if f is base_fired else with_ci(*d, signed=True)})
+    alert_policies = pd.DataFrame(policy_rows); alert_policies.to_csv(OUT / "second_look_alert_policies.csv", index=False)
 
     # Outcome-based under-triage: patients with a bad outcome who were given a low-priority level (3-5)
     low_rows = []
@@ -273,6 +293,7 @@ def main() -> None:
               f"Second-look alert. Of the {int(crit.sum())} patients with a critical outcome in 2022, {int(crit[te_low].sum())} were given "
               f"Level 3-5 by the nurse. The alert flags Level 3-5 patients whose risk (outcome model + nurse level) passes a cut-off fixed on development data:", "",
               table(alerts), "", "The 10% alert by age group (one cut-off for everyone):", "", table(alert_age), "",
+              "Age-specific cut-offs compared with one cut-off:", "", table(alert_policies), "",
               "Outcome-based under-triage (share of patients with the outcome who were given Level 3-5):", "", table(low), "",
               "Patients the nurse placed at Level 3 in 2022, split by the admission model's risk:", "", table(hidden), ""]
 

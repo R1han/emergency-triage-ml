@@ -73,7 +73,10 @@ What this shows:
   hospital region and month were tested; none moved it by more than 0.004. Their common complaints (shortness of breath,
   chest pain, abdominal pain) need tests done after arrival to tell apart. The alert still works for them: with one
   cut-off for everyone it catches 59% of their missed critical cases, at the same precision as for younger adults
-  (9% of alerts are critical), but it fires for 32 in 100 of them against 9 in 100 adults under 65.
+  (9% of alerts are critical), but it fires for 32 in 100 of them against 9 in 100 adults under 65. Age-specific
+  cut-offs were tested and are not used: giving every age group the same alert rate catches 40% of missed critical
+  cases instead of 50% for the same number of alerts, and capping alerts for older patients does no better than
+  raising the single cut-off.
 - **More years help.** Training on 2021 alone gives kappa 0.35; on 2015-2021, 0.41.
 - **Validation choice matters.** Random folds give a rosier picture than hospital-held-out folds.
 

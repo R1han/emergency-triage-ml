@@ -132,6 +132,15 @@ The 10% alert by age group (one cut-off for everyone):
 | 18-64 | 5091 | 92 | 8.800 | 0.457 | 0.094 |
 | 65 and over | 1548 | 79 | 32.235 | 0.595 | 0.094 |
 
+Age-specific cut-offs compared with one cut-off:
+
+| alert policy | alerts per 100 patients | critical patients caught | alerts that are critical | caught, 65 and over | alerts per 100, 65 and over | change in caught vs one cut-off |
+|---|---|---|---|---|---|---|
+| one cut-off for everyone (used) | 11.743 | 0.503 | 0.093 | 0.595 | 32.235 | - |
+| same alert rate in every age group | 11.708 | 0.400 | 0.075 | 0.241 | 10.401 | -0.103 (-0.171 to -0.026) |
+| one cut-off, 65 and over capped at 20 alerts per 100 | 9.513 | 0.443 | 0.102 | 0.456 | 20.026 | -0.059 (-0.092 to -0.032) |
+| one cut-off for everyone, raised to the capped policy's 806 alerts | 9.513 | 0.443 | 0.102 | 0.544 | 27.196 | -0.059 (-0.097 to -0.028) |
+
 Outcome-based under-triage (share of patients with the outcome who were given Level 3-5):
 
 | outcome | patients | triaged by | given Level 3-5 |
