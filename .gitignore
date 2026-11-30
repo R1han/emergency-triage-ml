@@ -24,3 +24,7 @@ data/raw/
 data/*.csv.gz
 outputs/probabilities.npz
 outputs/outcome_probabilities.npz
+
+# Document generator dependencies (npm install in docs/build)
+node_modules/
+package-lock.json

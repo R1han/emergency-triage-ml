@@ -97,6 +97,7 @@ In `docs/`:
 - `Project_Implementation_Report.docx` / `.pdf`: what was built, how, and why
 - `Triage_Study_Problem_Objectives_Literature.pptx` and `Triage_Study_Method_Results_App.pptx`: the decks for this study
 - `figures/`: the figures used in all of the above, drawn by `python -m triage.figures`
+- `build/`: the scripts that generate the paper, report and decks (`npm install`, then `npm run all`)
 - `Triage_Problem_Objectives_Literature.pptx` and `Emergency_Triage_Project_Presentation.pptx`: the earlier decks,
   which describe the first, single-year version of the project and are kept for reference
 

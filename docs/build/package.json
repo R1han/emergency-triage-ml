@@ -1,0 +1,16 @@
+{
+  "name": "triage-docs-build",
+  "private": true,
+  "description": "Generators for the paper, report and decks in docs/",
+  "scripts": {
+    "paper": "node paper.js",
+    "report": "node report.js",
+    "decks": "node deck1.js && node deck2.js",
+    "all": "node paper.js && node report.js && node deck1.js && node deck2.js"
+  },
+  "dependencies": {
+    "docx": "9.16.2",
+    "pptxgenjs": "4.0.1",
+    "jszip": "^3.10.1"
+  }
+}
