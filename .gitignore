@@ -8,7 +8,7 @@ venv/
 # Large duplicate of ed2022_sas.csv in SAS format (74 MB)
 *.sas7bdat
 
-# Local editor / tool settings
+# Local editor / tool settings (any hidden tool folder not listed elsewhere)
 .c*/
 .vscode/
 .idea/
