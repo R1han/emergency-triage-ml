@@ -1,17 +1,41 @@
-outcome,predicted year,risk,observed/expected,calibration slope,Brier score,log_loss
-critical,2019,as trained (used),1.0143,0.8703,0.0219,0.0922
-critical,2019,recalibrated on the latest training year,0.9265,1.0221,0.0217,0.0918
-critical,2020,as trained (used),1.348,0.9467,0.0334,0.1297
-critical,2020,recalibrated on the latest training year,1.3575,1.0976,0.0335,0.1299
-critical,2021,as trained (used),1.0486,0.874,0.0276,0.1115
-critical,2021,recalibrated on the latest training year,0.8158,0.9356,0.0278,0.112
-critical,2022,as trained (used),1.2228,0.8932,0.0315,0.1258
-critical,2022,recalibrated on the latest training year,1.1603,1.0206,0.0314,0.125
-admitted,2019,as trained (used),1.0363,0.9407,0.0836,0.2807
-admitted,2019,recalibrated on the latest training year,0.922,1.0543,0.0835,0.2812
-admitted,2020,as trained (used),1.0641,0.9388,0.0945,0.3119
-admitted,2020,recalibrated on the latest training year,1.0342,0.9918,0.0944,0.3112
-admitted,2021,as trained (used),1.0458,0.9797,0.091,0.302
-admitted,2021,recalibrated on the latest training year,0.9885,1.0566,0.091,0.302
-admitted,2022,as trained (used),1.0525,0.9294,0.0943,0.3125
-admitted,2022,recalibrated on the latest training year,1.0023,0.9524,0.0942,0.3119
+outcome,predicted year,risk,AUC,observed/expected,calibration slope,Brier score,log_loss
+critical,2019,as trained,0.855,1.008,0.9309,0.0217,0.0913
+critical,2019,recalibrated on the latest training year,0.855,0.9327,0.9926,0.0217,0.0913
+critical,2019,recalibrated on the latest two training years (used),0.855,0.9335,0.9968,0.0217,0.0913
+critical,2019,recent years weighted more (weight halves every two years),0.8514,0.9921,0.9463,0.0217,0.0917
+critical,2019,trained on the latest three years only,0.8496,0.9816,0.9365,0.022,0.0927
+critical,2020,as trained,0.87,1.3414,1.0162,0.0332,0.1286
+critical,2020,recalibrated on the latest training year,0.87,1.3385,1.0682,0.0332,0.1287
+critical,2020,recalibrated on the latest two training years (used),0.87,1.2834,1.0495,0.0331,0.1282
+critical,2020,recent years weighted more (weight halves every two years),0.8685,1.3362,1.0216,0.0332,0.129
+critical,2020,trained on the latest three years only,0.8659,1.3227,1.0136,0.0334,0.1297
+critical,2021,as trained,0.8506,1.0612,0.9431,0.0273,0.1104
+critical,2021,recalibrated on the latest training year,0.8506,0.8196,0.9262,0.0276,0.1112
+critical,2021,recalibrated on the latest two training years (used),0.8506,0.9498,0.9439,0.0273,0.1104
+critical,2021,recent years weighted more (weight halves every two years),0.852,1.0137,0.9499,0.0275,0.1105
+critical,2021,trained on the latest three years only,0.8479,1.0063,0.9301,0.0275,0.1113
+critical,2022,as trained,0.8546,1.2314,0.9608,0.0312,0.1242
+critical,2022,recalibrated on the latest training year,0.8546,1.1583,1.0223,0.0312,0.1237
+critical,2022,recalibrated on the latest two training years (used),0.8546,1.0565,0.9752,0.0312,0.1233
+critical,2022,recent years weighted more (weight halves every two years),0.8509,1.1814,0.9525,0.0313,0.1246
+critical,2022,trained on the latest three years only,0.8486,1.1614,0.9256,0.0314,0.1252
+admitted,2019,as trained,0.85,1.0401,0.9316,0.0828,0.2776
+admitted,2019,recalibrated on the latest training year,0.85,0.9272,1.0605,0.0827,0.2778
+admitted,2019,recalibrated on the latest two training years (used),0.85,0.9577,1.0387,0.0826,0.2773
+admitted,2019,recent years weighted more (weight halves every two years),0.8484,1.012,0.9284,0.0833,0.2793
+admitted,2019,trained on the latest three years only,0.8469,1.0287,0.9108,0.0835,0.2802
+admitted,2020,as trained,0.8469,1.0624,0.9259,0.0935,0.3086
+admitted,2020,recalibrated on the latest training year,0.8469,1.0346,0.9878,0.0933,0.3079
+admitted,2020,recalibrated on the latest two training years (used),0.8469,0.9983,1.0077,0.0933,0.3077
+admitted,2020,recent years weighted more (weight halves every two years),0.8476,1.0451,0.9339,0.0934,0.3081
+admitted,2020,trained on the latest three years only,0.844,1.0273,0.9109,0.0942,0.311
+admitted,2021,as trained,0.8496,1.0465,0.959,0.0905,0.3004
+admitted,2021,recalibrated on the latest training year,0.8496,0.9887,1.0405,0.0904,0.3002
+admitted,2021,recalibrated on the latest two training years (used),0.8496,1.0099,1.0249,0.0904,0.3001
+admitted,2021,recent years weighted more (weight halves every two years),0.8482,1.0305,0.9621,0.0906,0.3012
+admitted,2021,trained on the latest three years only,0.8445,1.0126,0.9339,0.0912,0.3038
+admitted,2022,as trained,0.8388,1.0578,0.9171,0.0934,0.3093
+admitted,2022,recalibrated on the latest training year,0.8388,1.0042,0.9555,0.0932,0.3085
+admitted,2022,recalibrated on the latest two training years (used),0.8388,1.005,0.975,0.0932,0.3084
+admitted,2022,recent years weighted more (weight halves every two years),0.8363,1.0447,0.9088,0.0938,0.3109
+admitted,2022,trained on the latest three years only,0.8304,1.0481,0.8632,0.0951,0.3156

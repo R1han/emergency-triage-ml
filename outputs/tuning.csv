@@ -1,11 +1,11 @@
 model,params,cv_log_loss,cv_log_loss_sd
-Logistic Regression,"{""C"": 0.1}",0.9850703655640694,0.030226179586546414
-Logistic Regression,"{""C"": 1.0}",0.9861877819831278,0.032946346683421994
-Random Forest,"{""min_samples_leaf"": 5}",1.0067101625048702,0.023154516365595974
-Random Forest,"{""min_samples_leaf"": 20}",1.025654059550972,0.021668197911885907
-XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.9895354319661938,0.02569933233999851
-XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.978702979027718,0.02903511824569038
-XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.9812818060665596,0.02819140804870359
-XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.9774399319778801,0.031073994966503125
-Neural Network (MLP),"{""alpha"": 0.0001}",0.9914599093207007,0.03944349787628255
-Neural Network (MLP),"{""alpha"": 0.01}",0.9895983072003138,0.03690647522895339
+Logistic Regression,"{""C"": 0.1}",0.9827724374983824,0.031186207085984168
+Logistic Regression,"{""C"": 1.0}",0.9871034234577147,0.03353286932903954
+Random Forest,"{""min_samples_leaf"": 5}",0.9850501876466652,0.024846161702584402
+Random Forest,"{""min_samples_leaf"": 20}",0.9991172709754543,0.022670718141769502
+XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.9789978693710852,0.026484530753078238
+XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.9715265259642732,0.029422942616171496
+XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.9716747114809507,0.028894509469672695
+XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.9715905851371536,0.03158162292190497
+Neural Network (MLP),"{""alpha"": 0.0001}",0.9828689884195579,0.03326550232023488
+Neural Network (MLP),"{""alpha"": 0.01}",0.9831184382364885,0.03253675097056411

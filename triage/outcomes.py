@@ -9,6 +9,7 @@ Run (after triage.train):  python -m triage.outcomes
 Saved risks (one array per outcome; rows follow train.load(labelled_only=False)):
   oof                development visits, each predicted with its hospital held out
   test               2022 visits, model fitted on all development visits
+  oof_as_trained / test_as_trained   the same two before recalibration on the latest two development years
   test_no_history    same, without the medical-history features
   test_labelled_only same, fitted only on visits that have a triage level
   oof_with_nurse / test_with_nurse   arrival data + the nurse's level (visits with a level only)
@@ -22,10 +23,11 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from . import features as ft, modeling as md, train
+from . import data, features as ft, modeling as md, train
 
 OUTCOMES = ["critical", "admitted"]
 MODEL = "XGBoost"
+RECENT_YEARS = 2            # recalibrate on the last two development years (see triage/experiments.py, drift)
 
 
 def risk(model: str, params: dict, X_fit, y_fit, X_new, **kw) -> np.ndarray:
@@ -45,7 +47,10 @@ def main() -> None:
     X_nurse = X.assign(NURSE_LEVEL=level + 1.0)
     print(f"development {dev.sum():,} visits ({(dev & has_level).sum():,} with a triage level) | test {(~dev).sum():,} visits")
 
-    tuning, saved, selection = [], {}, {}
+    # Outcome rates drift (critical outcomes rose from 2020), so the size of each risk is re-fitted on the most recent
+    # development years, using risks predicted with the visit's hospital held out. The ranking is untouched.
+    recent = visits["YEAR"].to_numpy() >= data.TEST_YEAR - RECENT_YEARS
+    tuning, saved, selection, calibration = [], {}, {}, {}
     for o in OUTCOMES:
         y = outcome[o].to_numpy()
         candidates = [("Logistic Regression", {"C": 0.1})] + [(MODEL, p) for p in md.MODELS[MODEL]["grid"]]
@@ -62,21 +67,27 @@ def main() -> None:
                 best = (row["cv_log_loss"], params, oof)
         _, params, oof = best
         selection[o] = params
-        saved[f"oof__{o}"] = oof
-        saved[f"test__{o}"] = risk(MODEL, params, X_dev, y[dev], X_te)
+        test = risk(MODEL, params, X_dev, y[dev], X_te)
+        saved[f"oof_as_trained__{o}"], saved[f"test_as_trained__{o}"] = oof, test
+        calibration[o] = md.calibration_slope_intercept(y[dev][recent[dev]], oof[recent[dev]])
+        saved[f"oof__{o}"], saved[f"test__{o}"] = md.recalibrate(oof, *calibration[o]), md.recalibrate(test, *calibration[o])
         saved[f"test_no_history__{o}"] = risk(MODEL, params, X_dev, y[dev], X_te, **no_history)
         m = dev & has_level
         saved[f"test_labelled_only__{o}"] = risk(MODEL, params, X[m], y[m], X_te)
         # with the nurse's level as an extra input: only visits that have one
         Xn, yn, hn = X_nurse[m], y[m], hospitals[m]
-        saved[f"oof_with_nurse__{o}"] = train.oof_proba(lambda: md.build(MODEL, params, **with_nurse), Xn, yn,
-                                                        train.hospital_folds(Xn, yn, hn))[:, 1]
-        saved[f"test_with_nurse__{o}"] = risk(MODEL, params, Xn, yn, X_nurse[~dev & has_level], **with_nurse)
+        oof = train.oof_proba(lambda: md.build(MODEL, params, **with_nurse), Xn, yn, train.hospital_folds(Xn, yn, hn))[:, 1]
+        test = risk(MODEL, params, Xn, yn, X_nurse[~dev & has_level], **with_nurse)
+        calibration[f"{o}_with_nurse"] = md.calibration_slope_intercept(yn[recent[m]], oof[recent[m]])
+        saved[f"oof_with_nurse__{o}"] = md.recalibrate(oof, *calibration[f"{o}_with_nurse"])
+        saved[f"test_with_nurse__{o}"] = md.recalibrate(test, *calibration[f"{o}_with_nurse"])
 
     pd.DataFrame(tuning).to_csv(train.OUT / "outcome_tuning.csv", index=False)
     np.savez_compressed(train.OUT / "outcome_probabilities.npz", **saved)
-    (train.OUT / "outcome_selection.json").write_text(json.dumps({"model": MODEL, "best_params": selection}, indent=2))
-    print(f"selected: {selection}\ndone in {time.time() - t0:.0f}s -> {train.OUT}")
+    (train.OUT / "outcome_selection.json").write_text(json.dumps(
+        {"model": MODEL, "best_params": selection, "recalibrated_on_years": RECENT_YEARS,
+         "calibration": {k: {"slope": s, "intercept": i} for k, (s, i) in calibration.items()}}, indent=2))
+    print(f"selected: {selection}\ncalibration: {calibration}\ndone in {time.time() - t0:.0f}s -> {train.OUT}")
 
 
 if __name__ == "__main__":

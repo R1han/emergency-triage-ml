@@ -17,6 +17,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import data
+
 TARGET = "IMMEDR"
 LEVELS = [1, 2, 3, 4, 5]
 LEVEL_NAMES = {1: "Immediate", 2: "Emergent", 3: "Urgent", 4: "Semi-urgent", 5: "Non-urgent"}
@@ -45,14 +47,18 @@ HISTORY = {"ETOHAB": "Alcohol misuse", "ALZHD": "Alzheimer's disease or dementia
 NUMERIC_FEATURES = ["AGE", "ARR_HOUR", *VITALS, "PAINSCALE", "PAIN_UNKNOWN", "PULSE_DOPPLER", "SHOCK_INDEX",
                     "N_VITALS_MISSING", "N_REASONS", *DANGER, "N_DANGER", *HISTORY, "N_CONDITIONS"]
 CATEGORICAL_FEATURES = [*CATEGORICAL_RAW, "RFV1_3D", "RFV1_MODULE", "RFV2_3D"]
-FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+# The names of the first three reasons for visit, as one string. The pipeline turns it into one column per word,
+# so a rare complaint (pooled with other rare codes above) still shares "pain", "chest", "injury" with common ones.
+TEXT_FEATURES = ["REASON_WORDS"]
+FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES + TEXT_FEATURES
 
 # Feature groups for the ablation study
 GROUPS = {
     "vital signs and pain": [*VITALS, "PAINSCALE", "PAIN_UNKNOWN", "PULSE_DOPPLER", "SHOCK_INDEX", "N_VITALS_MISSING",
                              *DANGER, "N_DANGER"],
     "age-adjusted danger flags": [*DANGER, "N_DANGER"],
-    "reason for visit": ["RFV1_3D", "RFV1_MODULE", "RFV2_3D", "N_REASONS"],
+    "reason for visit": ["RFV1_3D", "RFV1_MODULE", "RFV2_3D", "N_REASONS", "REASON_WORDS"],
+    "words of the reason names": ["REASON_WORDS"],
     "medical history": [*HISTORY, "N_CONDITIONS"],
     "arrival mode": ["ARREMS", "AMBTRANSFER"],
     "age": ["AGE"],
@@ -129,6 +135,9 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     X["RFV2_3D"] = _rfv_3d(df["RFV2"])
     X["RFV1_MODULE"] = X["RFV1_3D"].str[0].where(X["RFV1_3D"] != "blank", "blank")   # symptom / disease / injury ...
     X["N_REASONS"] = sum((_num(df[c]) > 0).astype(float) for c in ["RFV1", "RFV2", "RFV3", "RFV4", "RFV5"])
+    names = data.rfv_names()
+    X["REASON_WORDS"] = [" ".join(filter(None, (names.get(code, "") for code in codes)))
+                         for codes in zip(*(_rfv_3d(df[c]) for c in ["RFV1", "RFV2", "RFV3"]))]
     return X[FEATURES]
 
 

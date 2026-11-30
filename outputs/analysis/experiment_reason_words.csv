@@ -1,0 +1,7 @@
+task,inputs,AUC,average precision,log_loss,weighted_kappa
+critical,with reason-name words (used),0.8672,0.2531,0.0944,
+critical,without the words,0.861,0.2469,0.0954,
+admitted,with reason-name words (used),0.8534,0.5111,0.2722,
+admitted,without the words,0.8496,0.5027,0.2748,
+triage level,with reason-name words (used),0.8094,,0.9712,0.455
+triage level,without the words,0.8041,,0.9784,0.4423

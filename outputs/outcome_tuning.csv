@@ -1,11 +1,11 @@
 outcome,model,params,cv_log_loss,cv_log_loss_sd
-critical,Logistic Regression,"{""C"": 0.1}",0.09689667297703983,0.0022674328709053177
-critical,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.09526560739030496,0.002615974176520173
-critical,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.09521650565894473,0.0024316093328123124
-critical,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.09524787725428184,0.002597346014339082
-critical,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.09682909794916669,0.0030349409709658727
-admitted,Logistic Regression,"{""C"": 0.1}",0.2825714116121946,0.006626571193437586
-admitted,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.27883183042641446,0.006966363214383278
-admitted,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.2756018598745852,0.006253771286195253
-admitted,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.27567716401298115,0.006791827095886408
-admitted,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.27466274207001284,0.006097576164035304
+critical,Logistic Regression,"{""C"": 0.1}",0.09614457413339032,0.0022811280454759905
+critical,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.09435027682068589,0.002542603847096749
+critical,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.09464597769571667,0.0026229742455887695
+critical,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.09438546574222176,0.002680500531943212
+critical,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.0961762855044396,0.002890590448792269
+admitted,Logistic Regression,"{""C"": 0.1}",0.2804177330999541,0.006636402904204422
+admitted,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.05}",0.2755401128009538,0.006550079117607
+admitted,XGBoost,"{""max_depth"": 4, ""learning_rate"": 0.1}",0.27237553494666883,0.006339943937670894
+admitted,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.05}",0.2722866953439049,0.006283125365877086
+admitted,XGBoost,"{""max_depth"": 6, ""learning_rate"": 0.1}",0.27206511483963164,0.006012593927626259

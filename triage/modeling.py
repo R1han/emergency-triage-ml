@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import cohen_kappa_score, f1_score, log_loss
@@ -19,7 +20,7 @@ SEED = 42
 K = len(ft.LEVELS)
 
 
-def make_pipeline(estimator, scale: bool, numeric=None, categorical=None) -> Pipeline:
+def make_pipeline(estimator, scale: bool, numeric=None, categorical=None, text=None) -> Pipeline:
     """Preprocessing lives inside the pipeline, so it is always fitted on training folds only.
 
     Numbers: median fill + a 0/1 "was missing" column. Categories: one-hot; codes seen fewer than
@@ -33,9 +34,13 @@ def make_pipeline(estimator, scale: bool, numeric=None, categorical=None) -> Pip
     # zeros included (age 0 and pain 0 stay real values). Only the one-hot block is truly sparse; there an empty
     # cell means "not this category", which a tree handles identically whether it reads it as 0 or as missing.
     num_steps.append(("scale", StandardScaler()) if scale else ("pack", FunctionTransformer(_all_cells_stored, feature_names_out="one-to-one")))
+    # Text: one 0/1 column per word that occurs in at least 0.2% of training visits (learned on training folds only).
+    words = [("txt", CountVectorizer(binary=True, min_df=0.002, stop_words="english", token_pattern=r"[A-Za-z]{3,}", dtype=np.float32), col)
+             for col in (ft.TEXT_FEATURES if text is None else text)]
     prep = ColumnTransformer([
         ("num", Pipeline(num_steps), numeric),
         ("cat", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=50, sparse_output=not scale), categorical),
+        *words,
     ], sparse_threshold=0 if scale else 1)
     return Pipeline([("prep", prep), ("model", estimator)])
 
@@ -65,10 +70,10 @@ MODELS = {
 }
 
 
-def build(model: str, params: dict | None = None, numeric=None, categorical=None) -> Pipeline:
+def build(model: str, params: dict | None = None, numeric=None, categorical=None, text=None) -> Pipeline:
     spec = MODELS[model]
     est = spec["est"].__class__(**{**spec["est"].get_params(), **(params or {})})
-    return make_pipeline(est, spec["scale"], numeric, categorical)
+    return make_pipeline(est, spec["scale"], numeric, categorical, text)
 
 
 # ------------------------------------------------------------------ decision rules
@@ -137,6 +142,12 @@ def calibration_slope_intercept(y, p) -> tuple[float, float]:
     p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
     fit = LogisticRegression(C=1e6, max_iter=1000).fit(np.log(p / (1 - p)).reshape(-1, 1), y)
     return float(fit.coef_[0, 0]), float(fit.intercept_[0])
+
+
+def recalibrate(p, slope: float, intercept: float) -> np.ndarray:
+    """Apply a logistic recalibration (from calibration_slope_intercept) to risks. The ranking does not change."""
+    p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
+    return 1 / (1 + np.exp(-(intercept + slope * np.log(p / (1 - p)))))
 
 
 def net_benefit(y, flagged, threshold: float) -> float:

@@ -1,16 +1,23 @@
-"""Two ideas that were tested on development data and NOT adopted, kept so the result can be reproduced.
+"""Ideas tested on development data, kept so each result can be reproduced. Two were adopted (the words of the
+reason names, and recalibration on the latest two years); the rest were not.
 
   1 Children   age-relative inputs (infant age in days, vital signs relative to the age limit, infant fever)
                and a children-only model, against the single all-ages model
   2 Drift      recalibrating the risk on the latest training year before predicting the next year
   3 Over 65    blood-pressure-derived inputs, a third reason for visit, hospital region / metropolitan
                area / month, and a 65-and-over-only model, against the single all-ages model
+  4 Words      the words of the reason-for-visit names as extra inputs (the survey has no free text): ADOPTED
+  5 Tuning     slower learning with more trees, the best settings of a wider early-stopping search
+
+The drift check also tries weighting recent years more, training on the latest three years only, and
+recalibrating on the latest two years.
 
 Everything here is evaluated with hospitals held out; the 2022 test year enters only as the last
 "next year" of the drift check.
 
 Run (after triage.outcomes):  python -m triage.experiments
-  -> outputs/analysis/experiment_paediatric.csv, experiment_recalibration.csv, experiment_over_65.csv
+  -> outputs/analysis/experiment_paediatric.csv, experiment_recalibration.csv, experiment_over_65.csv,
+     experiment_reason_words.csv, experiment_tuning.csv
 """
 from __future__ import annotations
 
@@ -41,7 +48,7 @@ def age_relative(visits: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
 def main() -> None:
     warnings.filterwarnings("ignore")
     t0 = time.time()
-    visits, X, _, hospitals, dev = train.load(labelled_only=False)
+    visits, X, level, hospitals, dev = train.load(labelled_only=False)
     outcome = ft.outcomes(visits)
     params = json.loads((train.OUT / "outcome_selection.json").read_text())["best_params"]
     saved = np.load(train.OUT / "outcome_probabilities.npz")
@@ -55,7 +62,7 @@ def main() -> None:
     rows = []
     for o in outcomes.OUTCOMES:
         y, kids = outcome[o].to_numpy(), dev & child
-        variants = {"all-ages model (used)": saved[f"oof__{o}"][child[dev]],
+        variants = {"all-ages model (used)": saved[f"oof_as_trained__{o}"][child[dev]],
                     "all-ages model + age-relative inputs": oof(model(o, **extra), Xr[dev], y[dev], hospitals[dev])[child[dev]],
                     "children-only model": oof(model(o), X[kids], y[kids], hospitals[kids]),
                     "children-only model + age-relative inputs": oof(model(o, **extra), Xr[kids], y[kids], hospitals[kids])}
@@ -74,15 +81,27 @@ def main() -> None:
         for target in [2019, 2020, 2021, 2022]:
             tr, te = year < target, year == target
             if target == 2022:                                   # already computed by triage.outcomes
-                held_out, p = saved[f"oof__{o}"], saved[f"test__{o}"]
+                held_out, p = saved[f"oof_as_trained__{o}"], saved[f"test_as_trained__{o}"]
             else:
                 held_out = oof(model(o), X[tr], y[tr], hospitals[tr])
                 p = model(o)().fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
-            latest = year[tr] == target - 1
-            slope, intercept = md.calibration_slope_intercept(y[tr][latest], held_out[latest])
-            recalibrated = 1 / (1 + np.exp(-(intercept + slope * logit(p))))
-            for label, q in [("as trained (used)", p), ("recalibrated on the latest training year", recalibrated)]:
-                rows.append({"outcome": o, "predicted year": target, "risk": label, "observed/expected": y[te].mean() / q.mean(),
+            def recalibrated(years_back: int) -> np.ndarray:
+                recent = year[tr] >= target - years_back
+                slope, intercept = md.calibration_slope_intercept(y[tr][recent], held_out[recent])
+                return 1 / (1 + np.exp(-(intercept + slope * logit(p))))
+
+            def refit(mask, weight=None) -> np.ndarray:
+                kw = {} if weight is None else {"model__sample_weight": weight}
+                return model(o)().fit(X[mask], y[mask], **kw).predict_proba(X[te])[:, 1]
+
+            variants = {"as trained": p,
+                        "recalibrated on the latest training year": recalibrated(1),
+                        "recalibrated on the latest two training years (used)": recalibrated(2),
+                        "recent years weighted more (weight halves every two years)": refit(tr, 0.5 ** ((target - 1 - year[tr]) / 2.0)),
+                        "trained on the latest three years only": refit(tr & (year >= target - 3))}
+            for label, q in variants.items():
+                rows.append({"outcome": o, "predicted year": target, "risk": label, "AUC": roc_auc_score(y[te], q),
+                             "observed/expected": y[te].mean() / q.mean(),
                              "calibration slope": md.calibration_slope_intercept(y[te], q)[0],
                              "Brier score": np.mean((q - y[te]) ** 2), "log_loss": md.log_loss(y[te], q)})
     drift = pd.DataFrame(rows).round(4)
@@ -98,7 +117,7 @@ def main() -> None:
     rows = []
     for o in outcomes.OUTCOMES:
         y, elders = outcome[o].to_numpy(), dev & old
-        variants = {"all-ages model (used)": saved[f"oof__{o}"][old[dev]],
+        variants = {"all-ages model (used)": saved[f"oof_as_trained__{o}"][old[dev]],
                     "+ mean arterial pressure, pulse pressure, third reason": oof(model(o, **haemo), Xh[dev], y[dev], hospitals[dev])[old[dev]],
                     "+ those and region, metropolitan area, month": oof(model(o, **context), Xc[dev], y[dev], hospitals[dev])[old[dev]],
                     "65-and-over-only model": oof(model(o), X[elders], y[elders], hospitals[elders])}
@@ -108,7 +127,7 @@ def main() -> None:
                          "observed/expected": y[elders].mean() / p.mean(), "log_loss": md.log_loss(y[elders], p)})
         for lo, hi in [(65, 74), (75, 84), (85, 200)]:            # ranking gets harder with age
             band = old[dev] & (visits.AGE.to_numpy()[dev] >= lo) & (visits.AGE.to_numpy()[dev] <= hi)
-            p = saved[f"oof__{o}"][band]
+            p = saved[f"oof_as_trained__{o}"][band]
             rows.append({"outcome": o, "model": f"all-ages model, age {lo}-{hi}" if hi < 200 else "all-ages model, age 85 and over",
                          "patients 65+": int(band.sum()), "events": int(y[dev][band].sum()), "AUC": roc_auc_score(y[dev][band], p),
                          "average precision": average_precision_score(y[dev][band], p),
@@ -116,6 +135,46 @@ def main() -> None:
     elderly = pd.DataFrame(rows).round(4)
     elderly.to_csv(OUT / "experiment_over_65.csv", index=False)
     print(elderly.to_string(index=False))
+
+    # ---------------- 4 words of the reason-for-visit names (adopted)
+    # The survey has no free text. The nearest thing: the words in the names of the first three reasons, so that
+    # rare complaints (pooled into one "infrequent" category) can share what they have in common with frequent ones.
+    # This one helped and is part of the pipeline; the comparison here is against the same models without the words.
+    rows = []
+    for o in outcomes.OUTCOMES:
+        y = outcome[o].to_numpy()[dev]
+        for label, p in [("with reason-name words (used)", saved[f"oof_as_trained__{o}"]),
+                         ("without the words", oof(model(o, text=[]), X[dev], y, hospitals[dev]))]:
+            rows.append({"task": o, "inputs": label, "AUC": roc_auc_score(y, p), "average precision": average_precision_score(y, p),
+                         "log_loss": md.log_loss(y, p)})
+    chosen = json.loads((train.OUT / "selection.json").read_text())
+    triage_model, has_level = chosen["selected_model"], dev & (level >= 0)
+    y, folds = level[has_level], train.hospital_folds(X[has_level], level[has_level], hospitals[has_level])
+    without = train.oof_proba(lambda: md.build(triage_model, chosen["best_params"][triage_model], text=[]), X[has_level], y, folds)
+    for label, p in [("with reason-name words (used)", np.load(train.OUT / "probabilities.npz")[f"oof__{triage_model}"]),
+                     ("without the words", without)]:
+        rows.append({"task": "triage level", "inputs": label, "AUC": roc_auc_score(y <= 1, p[:, :2].sum(1)),
+                     "weighted_kappa": md.decision_metrics(y, p.argmax(1))["weighted_kappa"], "log_loss": md.log_loss(y, p)})
+    reason_words = pd.DataFrame(rows).round(4)
+    reason_words.to_csv(OUT / "experiment_reason_words.csv", index=False)
+    print(reason_words.to_string(index=False))
+
+    # ---------------- 5 wider tuning
+    # An early-stopping search over depth 3-6, learning rate 0.03-0.1 and minimum leaf weight 1-5 pointed to slower
+    # learning with more trees. Its best settings are compared here with the settings in use, with hospitals held out.
+    candidates = [dict(max_depth=4, learning_rate=0.03, n_estimators=800), dict(max_depth=3, learning_rate=0.03, n_estimators=1200),
+                  dict(max_depth=6, learning_rate=0.03, n_estimators=600, min_child_weight=5)]
+    rows = []
+    for o in outcomes.OUTCOMES:
+        y = outcome[o].to_numpy()[dev]
+        rows.append({"outcome": o, "settings": json.dumps(params[o]) + " (used)", "AUC": roc_auc_score(y, saved[f"oof_as_trained__{o}"]),
+                     "log_loss": md.log_loss(y, saved[f"oof_as_trained__{o}"])})
+        for candidate in candidates:
+            p = oof(lambda: md.build(outcomes.MODEL, candidate), X[dev], y, hospitals[dev])
+            rows.append({"outcome": o, "settings": json.dumps(candidate), "AUC": roc_auc_score(y, p), "log_loss": md.log_loss(y, p)})
+    tuning = pd.DataFrame(rows).round(4)
+    tuning.to_csv(OUT / "experiment_tuning.csv", index=False)
+    print(tuning.to_string(index=False))
     print(f"done in {time.time() - t0:.0f}s -> {OUT}")
 
 

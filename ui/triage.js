@@ -14,8 +14,9 @@
   const category = (v) => { v = num(v); return Number.isNaN(v) ? "blank" : CODE_NAMES[v] || String(Math.trunc(v)); };
   const rfv3d = (v) => { v = num(v); return Number.isNaN(v) || v <= 0 ? "blank" : String(Math.floor(v / 10)); };
 
-  /* Raw NHAMCS-coded visit -> the model's input features (see triage/features.py for the rules). */
-  function buildFeatures(raw) {
+  /* Raw NHAMCS-coded visit -> the model's input features (see triage/features.py for the rules).
+     `names` maps a reason-for-visit code to its name; without it the word inputs are simply empty. */
+  function buildFeatures(raw, names) {
     const x = {};
     x.AGE = num(raw.AGE);
     const arrival = num(raw.ARRTIME);
@@ -54,6 +55,8 @@
     x.RFV2_3D = rfv3d(raw.RFV2);
     x.RFV1_MODULE = x.RFV1_3D === "blank" ? "blank" : x.RFV1_3D[0];
     x.N_REASONS = ["RFV1", "RFV2", "RFV3", "RFV4", "RFV5"].filter((c) => num(raw[c]) > 0).length;
+    // the names of the first three reasons, as one string; transform() turns it into one column per word
+    x.REASON_WORDS = ["RFV1", "RFV2", "RFV3"].map((c) => (names && names[rfv3d(raw[c])]) || "").filter(Boolean).join(" ");
     x.NURSE_LEVEL = between(num(raw.NURSE_LEVEL), 1, 5) ? num(raw.NURSE_LEVEL) : NaN;   // only the alert model reads this
     return x;
   }
@@ -96,6 +99,9 @@
       for (let i = 0; i < cat.categories.length; i++) row.push(i === hit ? 1 : 0);
       if (cat.infrequent) row.push(hit < 0 ? 1 : 0);                    // rare or never-seen code
     }
+    // same tokens as the Python side: lower case, runs of three or more letters
+    const tokens = new Set((x.REASON_WORDS || "").toLowerCase().match(/[a-z]{3,}/g) || []);
+    for (const word of prep.words || []) row.push(tokens.has(word) ? 1 : 0);
     return row.map(Math.fround);                                        // XGBoost compares 32-bit floats
   }
 
@@ -138,6 +144,7 @@
     const out = prep.numeric.slice();
     for (const i of prep.indicators) out.push(prep.numeric[i]);
     for (const cat of prep.categorical) for (let i = 0; i < cat.categories.length + (cat.infrequent ? 1 : 0); i++) out.push(cat.name);
+    for (let i = 0; i < (prep.words || []).length; i++) out.push("REASON_WORDS");
     return out;
   }
 
@@ -156,18 +163,27 @@
         node = next;
       }
     }
-    return { base, contrib };
+    // the risk is recalibrated on the log-odds scale, so the breakdown is scaled the same way
+    const { slope, intercept } = model.calibration || { slope: 1, intercept: 0 };
+    for (const name of Object.keys(contrib)) contrib[name] *= slope;
+    return { base: intercept + slope * base, contrib };
+  }
+
+  /* Raw model output (log-odds) -> risk, after the model's recalibration on recent years. */
+  function riskOf(model, row) {
+    const { slope, intercept } = model.calibration || { slope: 1, intercept: 0 };
+    return 1 / (1 + Math.exp(-(intercept + slope * margins(model, row)[0])));
   }
 
   function predict(bundle, raw) {
-    const features = buildFeatures(raw), m = bundle.models;
+    const features = buildFeatures(raw, bundle.rfv_names), m = bundle.models;
     const rows = { triage: transform(features, m.triage.prep), critical: transform(features, m.critical.prep), admitted: transform(features, m.admitted.prep) };
     const proba = softmax(margins(m.triage, rows.triage));
-    const risk = (key) => 1 / (1 + Math.exp(-margins(m[key], rows[key])[0]));
+    const risk = (key) => riskOf(m[key], rows[key]);
     // Second-look alert: only once the nurse has assigned a level, and only meaningful for Level 3-5
     let alert = null;
     if (!Number.isNaN(features.NURSE_LEVEL)) {
-      const withNurse = 1 / (1 + Math.exp(-margins(m.critical_nurse, transform(features, m.critical_nurse.prep))[0]));
+      const withNurse = riskOf(m.critical_nurse, transform(features, m.critical_nurse.prep));
       alert = { nurse: features.NURSE_LEVEL, applies: features.NURSE_LEVEL >= 3, risk: withNurse,
                 fired: bundle.meta.alert_cutoffs.filter((c) => withNurse >= c.cutoff).map((c) => c.rate) };
     }

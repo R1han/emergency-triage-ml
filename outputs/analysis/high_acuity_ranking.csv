@@ -1,3 +1,3 @@
 task,patients,AUC,average precision
-Level 1 vs the rest,139,0.797 (0.738 to 0.859),0.215 (0.138 to 0.314)
-Level 1-2 vs the rest,1734,0.819 (0.801 to 0.835),0.517 (0.472 to 0.559)
+Level 1 vs the rest,139,0.816 (0.766 to 0.871),0.230 (0.146 to 0.336)
+Level 1-2 vs the rest,1734,0.821 (0.803 to 0.838),0.519 (0.475 to 0.561)

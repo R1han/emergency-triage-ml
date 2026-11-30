@@ -147,11 +147,14 @@ def test_survey_bootstrap_uses_weights_and_strata():
 
 
 def test_tree_models_keep_real_zeros():
-    d = pd.concat([visit(AGE=a, PAINSCALE=p) for a, p in [(0, 0), (40, 5)]], ignore_index=True)
+    # 60 visits of each kind, so both sexes are frequent categories and the one-hot block is genuinely sparse
+    d = pd.concat([visit(AGE=0, PAINSCALE=0, SEX=1)] * 60 + [visit(AGE=40, PAINSCALE=5, SEX=2)] * 60, ignore_index=True)
     packed = md.build("XGBoost", {})[0].fit(ft.build_features(d)).transform(ft.build_features(d))
     numeric = len(ft.NUMERIC_FEATURES)
+    assert hasattr(packed, "indices"), "tree models must get a sparse matrix"
     assert packed[0].indices[:numeric].tolist() == list(range(numeric))          # every numeric cell is stored ...
     assert packed[0, ft.NUMERIC_FEATURES.index("AGE")] == 0                      # ... so age 0 is a value, not a gap
+    assert packed[0].nnz < packed.shape[1]                                       # ... while one-hot gaps stay empty
 
 
 def test_pipeline_learns_and_handles_unseen_codes():

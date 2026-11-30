@@ -197,7 +197,9 @@ def main() -> None:
         # calibration of the risk on all 2022 visits
         slope, intercept = md.calibration_slope_intercept(t_all, r_all)
         cal_rows.append({"outcome": o, "visits": int(len(t_all)), "observed rate": float(t_all.mean()), "mean predicted risk": float(r_all.mean()),
-                         "observed/expected": float(t_all.mean() / r_all.mean()), "calibration slope": slope, "calibration intercept": intercept,
+                         "observed/expected": float(t_all.mean() / r_all.mean()),
+                         "observed/expected before recalibration": float(t_all.mean() / osaved[f"test_as_trained__{o}"].mean()),
+                         "calibration slope": slope, "calibration intercept": intercept,
                          "Brier score": float(np.mean((r_all - t_all) ** 2))})
         g = pd.DataFrame({"p": r_all, "y": t_all}).groupby(pd.qcut(r_all, 10, duplicates="drop"), observed=True).mean()
         top = max(g.p.max(), g.y.max()) * 1.1
@@ -288,7 +290,8 @@ def main() -> None:
     lines += ["## 4 Outcomes", "",
               "Critical = critical care unit, operating room, cath lab, or death. Admitted = admission, observation unit or transfer. "
               f"Outcome models are trained on all {dev_all.sum():,} development visits, with or without a triage level, and tested on 2022.", "",
-              table(auc), "", "Calibration of the outcome models on all 2022 visits (slope 1 and intercept 0 are perfect):", "", table(ocal), "",
+              table(auc), "", "Calibration of the outcome models on all 2022 visits (slope 1 and intercept 0 are perfect). "
+              "The risks are recalibrated on the two most recent development years:", "", table(ocal), "",
               "Decision curve, critical outcome: net benefit per 1,000 patients of each way of deciding whom to act on:", "", table(dca), "",
               f"Second-look alert. Of the {int(crit.sum())} patients with a critical outcome in 2022, {int(crit[te_low].sum())} were given "
               f"Level 3-5 by the nurse. The alert flags Level 3-5 patients whose risk (outcome model + nurse level) passes a cut-off fixed on development data:", "",
@@ -328,7 +331,8 @@ def main() -> None:
                                "high_acuity_sensitivity (cost rule)": md.decision_metrics(y_dev, decide(p))["high_acuity_sensitivity"]}
     abl = [cv_row("all features", oof)]
     for group, cols in ft.GROUPS.items():
-        kw = dict(numeric=[c for c in ft.NUMERIC_FEATURES if c not in cols], categorical=[c for c in ft.CATEGORICAL_FEATURES if c not in cols])
+        kw = dict(numeric=[c for c in ft.NUMERIC_FEATURES if c not in cols], categorical=[c for c in ft.CATEGORICAL_FEATURES if c not in cols],
+                  text=[c for c in ft.TEXT_FEATURES if c not in cols])
         abl.append(cv_row(f"without {group}", train.oof_proba(lambda: md.build(name, params, **kw), X_dev, y_dev, folds)))
     abl = pd.DataFrame(abl); abl.to_csv(OUT / "ablation.csv", index=False)
 
@@ -412,8 +416,10 @@ def main() -> None:
         per_column = contrib.reshape(-1, contrib.shape[-1]).mean(0)[:-1]                 # last entry is the bias term
         owner = []
         for col in pipe[0].get_feature_names_out():
-            col = col.split("__", 1)[1].replace("missingindicator_", "")
-            owner.append(next((f for f in sorted(ft.FEATURES, key=len, reverse=True) if col == f or col.startswith(f + "_")), col))
+            block, col = col.split("__", 1)
+            col = col.replace("missingindicator_", "")
+            owner.append("REASON_WORDS" if block == "txt" else
+                         next((f for f in sorted(ft.FEATURES, key=len, reverse=True) if col == f or col.startswith(f + "_")), col))
         by_feature = pd.Series(per_column).groupby(owner).sum()
         shares[label] = 100 * by_feature / by_feature.sum()
     attribution = pd.DataFrame(shares).fillna(0).sort_values("critical outcome", ascending=False).round(1).rename_axis("feature").reset_index()
@@ -435,7 +441,7 @@ def main() -> None:
     lines += ["## 6 Robustness", "", "Feature-group ablation (development set, hospitals held out):", "", table(abl), "",
               "Random folds vs hospital folds (development set):", "", table(fold_cmp), "",
               "Effect of pooling more years (tested on 2022):", "", table(pool), "",
-              "Temporal validation (trained on every year before the test year):", "", table(rolling), "",
+              "Temporal validation (trained on every year before the test year; risks as trained, before recalibration):", "", table(rolling), "",
               "Geographic validation (one US region held out of training entirely, tested on that region in 2022):", "", table(regions), "",
               "National estimates for 2022 (survey weights; intervals resample sampling units within strata):", "", table(national_design), "",
               "Share of total attribution by input, mean absolute SHAP value on 3,000 visits from 2022 (top 15 for critical outcome):", "",

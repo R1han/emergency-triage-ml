@@ -9,11 +9,11 @@
       "min_samples_leaf": 5
     },
     "XGBoost": {
-      "max_depth": 6,
+      "max_depth": 4,
       "learning_rate": 0.1
     },
     "Neural Network (MLP)": {
-      "alpha": 0.01
+      "alpha": 0.0001
     }
   },
   "n_development": 89034,
@@ -69,7 +69,8 @@
     "VDAYR",
     "RFV1_3D",
     "RFV1_MODULE",
-    "RFV2_3D"
+    "RFV2_3D",
+    "REASON_WORDS"
   ],
   "note": "Research prototype for decision support only; not for clinical use."
 }

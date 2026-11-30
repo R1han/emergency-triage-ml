@@ -1,7 +1,7 @@
 outcome,patients,triaged by,given Level 3-5
 critical,415,nurse,0.446 (0.382 to 0.511)
-critical,415,"model, most likely level",0.716 (0.662 to 0.775)
-critical,415,"model, cost-sensitive (under-triage x2)",0.542 (0.491 to 0.596)
+critical,415,"model, most likely level",0.716 (0.669 to 0.760)
+critical,415,"model, cost-sensitive (under-triage x2)",0.554 (0.503 to 0.607)
 admitted,1510,nurse,0.574 (0.533 to 0.613)
-admitted,1510,"model, most likely level",0.790 (0.768 to 0.811)
-admitted,1510,"model, cost-sensitive (under-triage x2)",0.623 (0.600 to 0.648)
+admitted,1510,"model, most likely level",0.789 (0.769 to 0.810)
+admitted,1510,"model, cost-sensitive (under-triage x2)",0.630 (0.605 to 0.656)

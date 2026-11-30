@@ -3,11 +3,30 @@
   "best_params": {
     "critical": {
       "max_depth": 4,
-      "learning_rate": 0.1
+      "learning_rate": 0.05
     },
     "admitted": {
       "max_depth": 6,
       "learning_rate": 0.1
+    }
+  },
+  "recalibrated_on_years": 2,
+  "calibration": {
+    "critical": {
+      "slope": 0.9855367688390054,
+      "intercept": 0.14915222835523345
+    },
+    "critical_with_nurse": {
+      "slope": 0.9955355594227707,
+      "intercept": 0.11371316913340145
+    },
+    "admitted": {
+      "slope": 0.9402787120250806,
+      "intercept": -0.0007405974751764193
+    },
+    "admitted_with_nurse": {
+      "slope": 0.928213610016318,
+      "intercept": -0.058069893479364025
     }
   }
 }

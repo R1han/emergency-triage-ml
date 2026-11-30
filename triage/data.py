@@ -7,6 +7,8 @@ Only the columns this project uses are kept. Codes are left exactly as the CDC w
 """
 from __future__ import annotations
 
+import json
+import re
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -16,6 +18,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 POOLED = ROOT / "data" / "pooled.csv.gz"
+CODEBOOK = ROOT / "docs" / "nhamcs_2022_documentation.pdf"
+RFV_NAMES = Path(__file__).resolve().parent / "rfv_names.json"
 BASE_URL = "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/dataset_documentation/nhamcs/sas/"
 YEARS = list(range(2015, 2023))
 TEST_YEAR = 2022
@@ -71,6 +75,20 @@ def load_pooled(refresh: bool = False) -> pd.DataFrame:
     pooled = pd.concat([load_year(y) for y in YEARS], ignore_index=True)
     pooled.to_csv(POOLED, index=False)
     return pooled
+
+
+def rfv_names() -> dict[str, str]:
+    """Reason-for-visit code -> name, e.g. "1545" -> "Stomach and abdominal pain, cramps and spasms".
+
+    Read once from Appendix II of the NHAMCS documentation and kept in triage/rfv_names.json."""
+    if not RFV_NAMES.exists():
+        import pypdf
+        text = " ".join(re.sub(r"\s+", " ", p.extract_text() or "") for p in pypdf.PdfReader(CODEBOOK).pages)
+        names: dict[str, str] = {}
+        for code, name in re.findall(r"\b([1-8]\d{3})\.0 ([A-Z][A-Za-z ,/'()\-]{3,90}?)(?= Includes:| Excludes:| [1-8]\d{3}\.\d| PAGE |$)", text):
+            names.setdefault(code, re.sub(r"\s+Includes\b.*", "", name).replace(" -", "-").strip(" ,"))
+        RFV_NAMES.write_text(json.dumps(names, indent=1, sort_keys=True))
+    return json.loads(RFV_NAMES.read_text())
 
 
 if __name__ == "__main__":

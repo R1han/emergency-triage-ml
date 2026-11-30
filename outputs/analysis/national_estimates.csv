@@ -1,0 +1,8 @@
+measure,sample estimate,national estimate (95% CI)
+"Critical-outcome AUC, outcome model (all visits)",0.8545678011885466,0.862 (0.844 to 0.880)
+"Admission AUC, outcome model (all visits)",0.8387915151782008,0.843 (0.827 to 0.859)
+"Critical-outcome AUC, nurse triage level",0.7627726592645091,0.762 (0.733 to 0.792)
+"Critical-outcome AUC, outcome model + nurse level",0.864794225923301,0.875 (0.854 to 0.895)
+"Weighted kappa, most likely level",0.46047371537431125,0.486 (0.456 to 0.514)
+"Under-triage, cost-sensitive level",0.132164201038503,0.128 (0.113 to 0.145)
+"Critical outcome, share of all visits",0.0374414976599064,0.036 (0.028 to 0.045)

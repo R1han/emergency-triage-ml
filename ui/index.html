@@ -304,7 +304,8 @@
     SHOCK_INDEX: "Shock index", N_VITALS_MISSING: "Vital signs not taken", N_REASONS: "Number of reasons", DANGER_HR: "Heart rate for age",
     DANGER_RR: "Respiratory rate for age", DANGER_SPO2: "Low oxygen saturation", N_DANGER: "Danger-zone vital signs", N_CONDITIONS: "Number of conditions",
     SEX: "Sex", ARREMS: "Arrival by ambulance", AMBTRANSFER: "Transfer from another facility", RESIDNCE: "Residence", SEEN72: "Seen in the last 72 hours",
-    EPISODE: "Visit type", VDAYR: "Day of week", RFV1_3D: "Main reason for visit", RFV1_MODULE: "Type of main reason", RFV2_3D: "Second reason for visit" };
+    EPISODE: "Visit type", VDAYR: "Day of week", RFV1_3D: "Main reason for visit", RFV1_MODULE: "Type of main reason", RFV2_3D: "Second reason for visit",
+    REASON_WORDS: "Wording of the reasons" };
   let bundle = null, step = 0;
   const inputName = (f) => INPUT_NAMES[f] || bundle.meta.history[f] || f;
   const reasonCode = (re) => { const hit = Object.entries(bundle.rfv).find(([, name]) => re && re.test(name)); return hit ? hit[0] : ""; };

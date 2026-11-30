@@ -11,7 +11,6 @@ results in outputs/ describe exactly the models the UI runs.
 from __future__ import annotations
 
 import json
-import re
 
 import numpy as np
 import pandas as pd
@@ -19,8 +18,6 @@ import pandas as pd
 from . import data, features as ft, modeling as md, outcomes, train
 
 UI = data.ROOT / "ui"
-CODEBOOK = data.ROOT / "docs" / "nhamcs_2022_documentation.pdf"
-RFV_LABELS = UI / "rfv_labels.json"
 N_PARITY = 200
 
 
@@ -95,22 +92,10 @@ def export_prep(pipe) -> dict:
     for name, categories, rare in zip(ft.CATEGORICAL_FEATURES, encoder.categories_, encoder.infrequent_categories_):
         rare = set() if rare is None else set(rare)
         cats.append({"name": name, "categories": [c for c in categories if c not in rare], "infrequent": bool(rare)})
+    # one column per word of the reason names, in the order the model reads them
+    words = list(prep.named_transformers_["txt"].get_feature_names_out()) if "txt" in prep.named_transformers_ else []
     return {"numeric": list(prep.transformers_[0][2]), "medians": [float(v) for v in imputer.statistics_],
-            "indicators": [int(i) for i in imputer.indicator_.features_], "categorical": cats}
-
-
-def rfv_labels(codes: set[str]) -> dict[str, str]:
-    """Reason-for-visit names from Appendix II of the NHAMCS documentation ('1545.0 Stomach and abdominal pain ...')."""
-    if RFV_LABELS.exists():
-        names = json.loads(RFV_LABELS.read_text())
-    else:
-        import pypdf
-        text = " ".join(re.sub(r"\s+", " ", p.extract_text() or "") for p in pypdf.PdfReader(CODEBOOK).pages)
-        names = {}
-        for code, name in re.findall(r"\b([1-8]\d{3})\.0 ([A-Z][A-Za-z ,/'()\-]{3,90}?)(?= Includes:| Excludes:| [1-8]\d{3}\.\d| PAGE |$)", text):
-            names.setdefault(code, re.sub(r"\s+Includes\b.*", "", name).replace(" -", "-").strip(" ,"))
-        RFV_LABELS.write_text(json.dumps(names, indent=1, sort_keys=True))
-    return {c: names[c] for c in sorted(codes) if c in names}
+            "indicators": [int(i) for i in imputer.indicator_.features_], "categorical": cats, "words": words}
 
 
 def results() -> dict:
@@ -142,12 +127,16 @@ def main() -> None:
     for o in outcomes.OUTCOMES:
         fitted[o] = md.build(name, osel["best_params"][o]).fit(X[dev], outcome[o].to_numpy()[dev])
         models[o] = export_model(fitted[o], one, 1, with_means=True)
+        models[o]["calibration"] = osel["calibration"][o]                     # slope and intercept on the log-odds
     # Second-look alert: critical-outcome risk once the nurse's level is known, with the cut-offs fixed on development data
     m = dev & has_level
     X_nurse = X.assign(NURSE_LEVEL=level + 1.0)
     fitted["critical_nurse"] = md.build(name, osel["best_params"]["critical"], numeric=[*ft.NUMERIC_FEATURES, "NURSE_LEVEL"]).fit(
         X_nurse[m], outcome["critical"].to_numpy()[m])
     models["critical_nurse"] = export_model(fitted["critical_nurse"], X_nurse.iloc[:1], 1)
+    models["critical_nurse"]["calibration"] = osel["calibration"]["critical_with_nurse"]
+    risk_of = lambda key, frame: float(md.recalibrate(fitted[key].predict_proba(frame)[:, 1], **models[key]["calibration"])[0])
+    names = data.rfv_names()
 
     risks = np.load(train.OUT / "outcome_probabilities.npz")
     low_acuity = risks["oof_with_nurse__critical"][level[m] >= 2]             # development visits the nurse placed at Level 3-5
@@ -162,7 +151,9 @@ def main() -> None:
                  # risk at every percentile of development visits, to place one patient among all visits
                  "risk_percentiles": {o: [float(f"{v:.4g}") for v in np.quantile(risks[f"oof__{o}"], np.linspace(0, 1, 101))]
                                       for o in outcomes.OUTCOMES}},
-        "models": models, "rfv": rfv_labels(shown), "results": results()}, separators=(",", ":")))
+        # rfv: the reasons offered in the form (frequent enough to have their own column); rfv_names: every name, for the word inputs
+        "models": models, "rfv": {c: names[c] for c in sorted(shown) if c in names}, "rfv_names": names, "results": results()},
+        separators=(",", ":")))
 
     # Parity fixtures: raw 2022 visits and what Python predicts for them
     hidden = {"IMMEDR", "ADMIT", "DIEDED", "DOA", "HDSTAT", "ADMITHOS", "OBSHOS", "TRANOTH", "RACERETH", "PAYTYPER",
@@ -174,15 +165,15 @@ def main() -> None:
     for j, i in enumerate(pick):
         case = {"raw": json.loads(visits.loc[i, raw_cols].to_json()), "proba": p[j].tolist(),
                 "level": int(md.cost_sensitive_predict(p[j:j + 1], sel["under_weight"])[0]) + 1,
-                **{o: float(fitted[o].predict_proba(X.loc[[i]])[0, 1]) for o in outcomes.OUTCOMES}}
+                **{o: risk_of(o, X.loc[[i]]) for o in outcomes.OUTCOMES}}
         if has_level[i]:                                           # with the nurse's level, also check the alert model
             case["raw"]["NURSE_LEVEL"] = int(level[i]) + 1
-            case["critical_nurse"] = float(fitted["critical_nurse"].predict_proba(X_nurse.loc[[i]])[0, 1])
+            case["critical_nurse"] = risk_of("critical_nurse", X_nurse.loc[[i]])
         cases.append(case)
     (UI / "parity.json").write_text(json.dumps(cases, separators=(",", ":")))
     size = (UI / "model.json").stat().st_size / 1e6
     print(f"ui/model.json {size:.1f} MB | {sum(len(m['f']) for m in models.values()):,} tree nodes | "
-          f"{len(rfv_labels(shown))} of {len(shown)} reason codes named | {N_PARITY} parity cases")
+          f"{sum(c in names for c in shown)} of {len(shown)} reason codes named | {N_PARITY} parity cases")
 
 
 if __name__ == "__main__":
