@@ -62,26 +62,30 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Method_Results_A
 
   // 5 Models and decision rule
   s = content("Method", "Models and the decision rule",
-    "Four models are compared with a baseline that always says Level 3. XGBoost has the lowest cross-validated log loss, a proper score for probabilities, so it is selected. No class weights are used. Instead a cost-sensitive decision rule counts under-triage as twice as costly, chosen on development data so over-triage stays within 35%.");
-  const mods = [["Baseline", "always Level 3", "", false], ["Logistic regression", "C = 0.1", "0.982", false], ["Random forest", "min leaf 5", "0.985", false], ["XGBoost [6]", "depth 4, rate 0.1", "0.971", true], ["Neural network", "alpha 0.0001", "0.983", false]];
+    "Four models from different families are compared with a baseline that always says Level 3: logistic regression is linear, random forest is bagging, XGBoost is boosting and the neural network is the fourth. Every model is tuned by grid search. A stacking model then combines the four, using a logistic regression trained on their out-of-fold probabilities with hospitals held out. Stacking is best by a small margin, but XGBoost is the model deployed in the app, because the app runs tree models in the browser and the gain is small. No class weights are used. Instead a cost-sensitive decision rule counts under-triage as twice as costly, chosen on development data so over-triage stays within 35%.");
+  const mods = [["Baseline", "always Level 3", "", "", false], ["Logistic regression", "linear", "C = 0.1", "0.982", false], ["Random forest", "bagging", "min leaf 5", "0.985", false], ["XGBoost [6]", "boosting", "depth 4, rate 0.1", "0.971", true], ["Neural network", "neural network", "alpha 0.0001", "0.983", false], ["Stacking", "stacking", "all four models", "0.966", false]];
   mods.forEach((m, i) => {
-    const x = 0.5 + i * 1.84;
-    panel(s, x, 1.25, 1.7, 1.85, m[3] ? "5563F5" : "F3F4FD", "model card " + m[0]);
-    txt(s, m[0], x + 0.1, 1.35, 1.5, 0.55, { size: 14, bold: true, color: m[3] ? "FFFFFF" : "141A3C" });
-    txt(s, m[1], x + 0.1, 1.9, 1.5, 0.4, { size: 12, color: m[3] ? "DDE0FD" : "6B7280" });
-    if (m[2]) {
-      txt(s, m[2], x + 0.1, 2.3, 1.5, 0.45, { size: 26, bold: true, color: m[3] ? "FFFFFF" : "5563F5", font: "Cambria" });
-      txt(s, "CV log loss", x + 0.1, 2.75, 1.5, 0.28, { size: 12, color: m[3] ? "DDE0FD" : "6B7280" });
+    const x = 0.5 + i * 1.516, hi = m[4];
+    panel(s, x, 1.2, 1.42, 2.0, hi ? "5563F5" : "F3F4FD", "model card " + m[0]);
+    txt(s, m[0], x + 0.08, 1.27, 1.26, 0.5, { size: 14, bold: true, color: hi ? "FFFFFF" : "141A3C" });
+    txt(s, m[1], x + 0.08, 1.78, 1.26, 0.28, { size: 12, bold: true, color: hi ? "DDE0FD" : "5563F5" });
+    txt(s, m[2], x + 0.08, 2.08, 1.26, 0.28, { size: 12, color: hi ? "DDE0FD" : "6B7280" });
+    if (m[3]) {
+      txt(s, m[3], x + 0.08, 2.4, 1.26, 0.45, { size: 26, bold: true, color: hi ? "FFFFFF" : "5563F5", font: "Cambria" });
+      txt(s, "CV log loss", x + 0.08, 2.88, 1.26, 0.28, { size: 12, color: hi ? "DDE0FD" : "6B7280" });
     }
   });
-  panel(s, 0.5, 3.35, 9, 1.6, "2F3A8F", "rule panel");
-  txt(s, "Decision rule for under-triage [12]", 0.7, 3.45, 8.6, 0.35, { size: 18, bold: true, color: "FFFFFF" });
-  bullets(s, ["Predicted probabilities are not reweighted; the model is fitted as is", "Under-triage costs 2 times over-triage, the lowest weight that keeps over-triage within 35% on development data"], 0.7, 3.9, 8.6, 1.0, { size: 14, gap: 6, color: "FFFFFF" });
+  panel(s, 0.5, 3.35, 4.4, 1.85, "2F3A8F", "rule panel");
+  txt(s, "Decision rule for under-triage [12]", 0.65, 3.43, 4.1, 0.35, { size: 16, bold: true, color: "FFFFFF" });
+  bullets(s, ["Probabilities are not reweighted; the model is fitted as is", "Under-triage costs 2 times over-triage, the lowest weight that keeps over-triage within 35%"], 0.65, 3.85, 4.1, 1.3, { size: 14, gap: 6, color: "FFFFFF" });
+  panel(s, 5.1, 3.35, 4.4, 1.85, "2F3A8F", "stacking panel");
+  txt(s, "Stacking and what is deployed", 5.25, 3.43, 4.1, 0.35, { size: 16, bold: true, color: "FFFFFF" });
+  bullets(s, ["Stacking: a logistic regression on the four models' out-of-fold probabilities", "XGBoost is deployed: the app runs tree models, and the stacking gain is small"], 5.25, 3.85, 4.1, 1.3, { size: 14, gap: 6, color: "FFFFFF" });
 
   // 6 Validation design
   s = content("Method", "Validation design",
-    "Three safeguards make the numbers harder to flatter. Whole hospitals are held out during tuning, so the model never sees a hospital it is scored on. 2022 is a later year used only once. Intervals come from resampling whole hospitals. A random split gives slightly better scores than hospital folds, which is why it is not used.");
-  const vs = [["1", "Hospitals held out", "5-fold cross-validation with whole hospitals held out"], ["2", "Later test year", "2022 used once, after every choice was fixed"], ["3", "Cluster bootstrap", "1,000 replicates resampling whole hospitals"]];
+    "Three safeguards make the numbers harder to flatter. Every model is tuned by grid search, and each combination of settings is scored by 5-fold cross-validation with whole hospitals held out, so the model never sees a hospital it is scored on. 2022 is a later year used only once. Intervals come from resampling whole hospitals. A random split gives slightly better scores than hospital folds, which is why it is not used.");
+  const vs = [["1", "Hospitals held out", "Grid search for every model, scored by 5-fold cross-validation with whole hospitals held out"], ["2", "Later test year", "2022 used once, after every choice was fixed"], ["3", "Cluster bootstrap", "1,000 replicates resampling whole hospitals"]];
   vs.forEach((v, i) => {
     const x = 0.5 + i * 3.05;
     panel(s, x, 1.2, 2.9, 1.7, "F3F4FD", "validation card " + v[0]);
@@ -99,15 +103,16 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Method_Results_A
   // 7 Task 1 results
   pres.addSection({ title: "Results" });
   s = content("Results", "Task 1: reproducing the nurse",
-    "On the 2022 test the four models perform alike: weighted kappa about 0.46, which is moderate agreement with the nurse. XGBoost is selected on cross-validated log loss, not on this table. Level 1 patients are found rarely, about one in eight. The baseline has low under-triage only because it never goes below Level 3.");
-  tbl(s, ["Model, most likely level", "Macro F1", "Kappa", "Under", "Over", "Level 1 recall"], [
-    ["Baseline, always Level 3", "0.137", "0.000", "0.170", "0.307", "0.000"],
-    ["Logistic regression", "0.375", "0.462", "0.229", "0.161", "0.101"],
-    ["Random forest", "0.341", "0.424", "0.239", "0.156", "0.058"],
-    [{ text: "XGBoost (selected)", options: { bold: true } }, { text: "0.383", options: { bold: true } }, { text: "0.460", options: { bold: true } }, { text: "0.229", options: { bold: true } }, { text: "0.160", options: { bold: true } }, { text: "0.122", options: { bold: true } }],
-    ["Neural network (MLP)", "0.379", "0.460", "0.229", "0.163", "0.086"],
-  ], 0.5, 1.25, 6.2, [2.0, 0.9, 0.7, 0.7, 0.7, 1.2], { size: 12, rowH: 0.45, name: "model comparison table" });
-  caption(s, "2022 test, 10,207 visits. Under = model less urgent than the nurse; over = more urgent. Kappa is weighted.", 0.5, 4.2, 6.2, 0.5, { size: 12 });
+    "On the 2022 test the four models perform alike: weighted kappa about 0.46, which is moderate agreement with the nurse. XGBoost is the best single model on cross-validated log loss, not on this table. The stacking model, which combines the four, is best by a modest margin, with kappa 0.478, but XGBoost stays the deployed model because the app runs tree models and the gain is small. Level 1 patients are found rarely, about one in eight. The baseline has low under-triage only because it never goes below Level 3.");
+  tbl(s, ["Model", "Family", "Macro F1", "Kappa", "Under", "Over", "Level 1 recall"], [
+    ["Baseline (always 3)", "-", "0.137", "0.000", "0.170", "0.307", "0.000"],
+    ["Logistic regression", "linear", "0.375", "0.462", "0.229", "0.161", "0.101"],
+    ["Random forest", "bagging", "0.341", "0.424", "0.239", "0.156", "0.058"],
+    [{ text: "XGBoost (deployed)", options: { bold: true } }, { text: "boosting", options: { bold: true } }, { text: "0.383", options: { bold: true } }, { text: "0.460", options: { bold: true } }, { text: "0.229", options: { bold: true } }, { text: "0.160", options: { bold: true } }, { text: "0.122", options: { bold: true } }],
+    ["Neural network (MLP)", "neural net", "0.379", "0.460", "0.229", "0.163", "0.086"],
+    ["Stacking (all four)", "stacking", "0.394", "0.478", "0.230", "0.154", "0.115"],
+  ], 0.5, 1.25, 6.2, [1.7, 0.9, 0.75, 0.65, 0.6, 0.6, 1.0], { size: 12, rowH: 0.4, name: "model comparison table" });
+  caption(s, "2022 test, 10,207 visits. Under = model less urgent than the nurse; over = more urgent. Kappa is weighted. Stacking has the best kappa, 0.478 (0.450 to 0.506), but XGBoost is deployed.", 0.5, 4.2, 6.2, 0.8, { size: 12 });
   stat(s, C, 7.0, 1.25, 2.5, 1.5, "0.460", "weighted kappa, XGBoost (0.433 to 0.487)", { numSize: 34, labelSize: 12 });
   stat(s, C, 7.0, 2.95, 2.5, 1.5, "0.122", "Level 1 recall (0.062 to 0.205)", { numSize: 34, labelSize: 12 });
   caption(s, "Intervals resample whole hospitals.", 7.0, 4.55, 2.5, 0.3, { size: 12 });
@@ -131,6 +136,22 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Method_Results_A
     ["Weighted kappa", "0.460", "0.414"],
   ], 5.7, 1.3, 3.8, [1.6, 1.0, 1.2], { size: 12, rowH: 0.42, name: "tradeoff table" });
   txt(s, "Change with the rule: under-triage -0.097 (-0.105 to -0.089), over-triage +0.119 (+0.109 to +0.129).", 5.7, 3.6, 3.8, 1.2, { size: 13 });
+
+  // Class imbalance
+  s = content("Results", "Handling class imbalance: SMOTE tested",
+    "Level 1 and 2 patients are rare, so two standard remedies were tested on development data with hospitals held out. SMOTE, applied to training folds only, raises Level 1 recall by about one point while log loss and calibration get worse. Class weights find more Level 1 patients but damage calibration badly and raise both under- and over-triage. The project keeps honest probabilities and applies the cost of under-triage when choosing the level. SMOTE fits poorly because most inputs are categories, where averaging two patients gives a meaningless one, and because the alert and risk scores depend on calibrated probabilities.");
+  const used = { bold: true };
+  tbl(s, ["Approach", "Log loss", "ECE", "Kappa", "Level 1 recall", "Under", "Over"], [
+    ["No rebalancing, most likely level", "0.971", "0.009", "0.455", "0.106", "0.209", "0.187"],
+    [{ text: "No rebalancing + cost rule (used)", options: used }, { text: "0.971", options: used }, { text: "0.009", options: used }, { text: "0.394", options: used }, { text: "0.106", options: used }, { text: "0.120", options: used }, { text: "0.317", options: used }],
+    ["Class weights, most likely level", "1.262", "0.062", "0.440", "0.263", "0.262", "0.251"],
+    ["SMOTE, most likely level", "0.994", "0.025", "0.444", "0.116", "0.212", "0.190"],
+  ], 0.5, 1.2, 9, [3.2, 0.9, 0.8, 0.8, 1.3, 1.0, 1.0], { size: 12, rowH: 0.36, name: "imbalance table" });
+  caption(s, "Development data, hospitals held out; SMOTE applied to training folds only. ECE = calibration error.", 0.5, 3.05, 9, 0.28, { size: 12 });
+  txt(s, "Why SMOTE fits this data poorly", 0.5, 3.4, 9, 0.3, { size: 16, bold: true });
+  bullets(s, ["Most inputs are categories: interpolating two patients gives a meaningless one", "The alert and risk scores depend on calibrated probabilities"], 0.5, 3.75, 9, 0.8, { size: 14, gap: 4 });
+  panel(s, 0.5, 4.55, 9, 0.65, "2F3A8F", "imbalance conclusion panel");
+  txt(s, "Not adopted: SMOTE adds about one point of Level 1 recall but worsens log loss and calibration. Keep honest probabilities and apply the under-triage cost in the rule.", 0.65, 4.58, 8.7, 0.6, { size: 14, bold: true, color: "FFFFFF", valign: "middle" });
 
   // 10 Calibration
   s = content("Results", "Calibration of the triage model",
@@ -190,10 +211,19 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Method_Results_A
   // 15 Drivers
   s = content("Results", "What drives the predictions",
     "The words of the reason for visit carry the most weight, about 31% of the attribution for triage level. Taking the whole reason-for-visit group out drops weighted kappa from 0.455 to 0.261, far more than removing any other group. Vital signs matter less than one might expect, and medical history adds little to the triage level.");
-  fit(s, "fig_attribution", 0.5, 1.2, 4.4, 2.9, "Feature attribution by input");
+  fit(s, "fig_attribution", 0.5, 1.2, 4.4, 2.9, "SHAP feature attribution by input");
   fit(s, "fig_ablation", 5.1, 1.2, 4.4, 2.3, "Feature-group ablation");
-  stat(s, C, 0.5, 4.2, 4.4, 0.85, "31%", "of triage-level attribution from reason-name words [7]", { numSize: 22, labelSize: 12 });
+  stat(s, C, 0.5, 4.2, 4.4, 0.85, "31%", "of triage-level SHAP attribution from reason-name words [7]", { numSize: 22, labelSize: 12 });
   stat(s, C, 5.1, 4.2, 4.4, 0.85, "0.455 to 0.261", "weighted kappa without reason for visit", { numSize: 22, labelSize: 12 });
+
+  // SHAP summary
+  s = content("Results", "SHAP summary: critical-outcome model",
+    "A standard SHAP summary plot for the critical-outcome model, computed on 3,000 visits from 2022. Each dot is one visit. Its position shows how much that input moved the predicted risk, and its colour shows the value of the input. The plot lists each reason word separately, so age appears at the top; grouped together, the reason-name words carry the most weight (20.0%), followed by arrival by ambulance (12.3%) and age (11.7%), as in the attribution table.");
+  fit(s, "fig_shap_summary", 0.5, 1.2, 5.5, 4.0, "SHAP summary plot for the critical-outcome model");
+  stat(s, C, 6.3, 1.2, 3.2, 1.0, "20.0%", "all reason-name words together, share of attribution", { numSize: 26, labelSize: 12 });
+  stat(s, C, 6.3, 2.35, 3.2, 1.0, "12.3%", "arrival by ambulance", { numSize: 26, labelSize: 12 });
+  stat(s, C, 6.3, 3.5, 3.2, 1.0, "11.7%", "age", { numSize: 26, labelSize: 12 });
+  txt(s, "SHAP [7]; 3,000 visits from 2022.", 6.3, 4.65, 3.2, 0.5, { size: 12, italic: true, color: "6B7280" });
 
   // 16 Robustness
   s = content("Results", "Robustness and national estimates",
@@ -224,7 +254,7 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Method_Results_A
 
   // 18 Ideas tested
   s = content("Results", "Ideas tested, adopted or not",
-    "Several reasonable ideas were tested and left out because they did not help. A children-only model and an over-65-only model both ranked worse than the all-ages model. Wider tuning, weighting recent years and age-specific alert cut-offs did not help either. Two ideas were adopted: the words of the reason names, and recalibrating on the two latest years.");
+    "Several reasonable ideas were tested and left out because they did not help. A children-only model and an over-65-only model both ranked worse than the all-ages model. Wider tuning, weighting recent years and age-specific alert cut-offs did not help either. Class-imbalance methods were also tested: SMOTE and class weights both worsened the probabilities, so neither was used. Two ideas were adopted: the words of the reason names, and recalibrating on the two latest years.");
   const no = { color: "6B7280" }, yes = { bold: true, color: "5563F5" };
   tbl(s, ["Idea", "Result", "Decision"], [
     ["Children-only model", "Critical AUC 0.829 vs 0.865, all-ages model", { text: "Not adopted", options: no }],
@@ -232,10 +262,12 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Method_Results_A
     ["Wider tuning", "Critical AUC 0.866 vs 0.867", { text: "Not adopted", options: no }],
     ["Recency weighting", "2022 critical AUC 0.851 vs 0.855; O/E 1.18 vs 1.06", { text: "Not adopted", options: no }],
     ["Age-specific alert cut-offs", "Critical caught 0.422 vs 0.524 with one cut-off", { text: "Not adopted", options: no }],
+    ["SMOTE", "Level 1 recall 0.116 vs 0.106; log loss 0.994 vs 0.971", { text: "Not adopted", options: no }],
+    ["Class weights", "Level 1 recall 0.263, but log loss 1.262 vs 0.971", { text: "Not adopted", options: no }],
     ["Words of the reason names", "Critical AUC 0.867 vs 0.861; triage log loss 0.971 vs 0.978", { text: "Adopted", options: yes }],
     ["Two-year recalibration", "2022 critical O/E 1.231 to 1.057", { text: "Adopted", options: yes }],
-  ], 0.5, 1.2, 9, [2.6, 4.7, 1.7], { size: 12, rowH: 0.43, leftAll: true, name: "experiments table" });
-  caption(s, "Model comparisons use development data with hospitals held out; O/E = observed over expected.", 0.5, 4.75, 9, 0.3, { size: 12 });
+  ], 0.5, 1.2, 9, [2.6, 4.7, 1.7], { size: 12, rowH: 0.36, leftAll: true, name: "experiments table" });
+  caption(s, "Model comparisons use development data with hospitals held out; O/E = observed over expected.", 0.5, 4.9, 9, 0.3, { size: 12 });
 
   // 19 App
   pres.addSection({ title: "App" });

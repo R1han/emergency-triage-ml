@@ -3,4 +3,5 @@ model and decision,macro_f1,weighted_kappa,undertriage,overtriage,recall_L1,high
 "Random Forest, most likely level",0.341 (0.320 to 0.366),0.424 (0.396 to 0.450),0.239 (0.219 to 0.260),0.156 (0.140 to 0.173),0.058 (0.019 to 0.115),0.175 (0.154 to 0.197)
 "XGBoost, most likely level",0.383 (0.359 to 0.410),0.460 (0.433 to 0.487),0.229 (0.210 to 0.250),0.160 (0.144 to 0.178),0.122 (0.062 to 0.205),0.265 (0.239 to 0.292)
 "Neural Network (MLP), most likely level",0.379 (0.355 to 0.407),0.460 (0.434 to 0.488),0.229 (0.209 to 0.248),0.163 (0.146 to 0.179),0.086 (0.035 to 0.158),0.261 (0.234 to 0.290)
+"Stacking (all four models), most likely level",0.394 (0.368 to 0.422),0.478 (0.450 to 0.506),0.230 (0.210 to 0.250),0.154 (0.138 to 0.170),0.115 (0.057 to 0.194),0.277 (0.251 to 0.305)
 "XGBoost, cost-sensitive (under-triage x2)",0.357 (0.334 to 0.382),0.414 (0.388 to 0.439),0.132 (0.117 to 0.149),0.279 (0.257 to 0.302),0.129 (0.068 to 0.208),0.444 (0.413 to 0.475)

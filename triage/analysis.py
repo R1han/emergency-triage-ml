@@ -21,6 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import shap
 import xgboost
 from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
@@ -95,7 +96,7 @@ def main() -> None:
     print("2 performance ...")
     headline = lambda y, p: [md.decision_metrics(y, p)[k] for k in HEADLINE]
     rank = lambda y, x: [roc_auc_score(y, x), average_precision_score(y, x)]
-    rows, preds = [], {m: saved[f"test__{m}"].argmax(1) for m in md.MODELS}
+    rows, preds = [], {m: saved[f"test__{m}"].argmax(1) for m in [*md.MODELS, md.STACK]}
     preds = {**{f"{m}, most likely level": p for m, p in preds.items()}, f"{name}, {rule}": decide(p_te)}
     for label, p in preds.items():
         est, lo, hi = md.cluster_bootstrap(headline, h_te, y_te, p)
@@ -412,7 +413,16 @@ def main() -> None:
     for label, Xf, yf, prm in [("triage level", X_dev, y_dev, params), ("critical outcome", X_all[dev_all], out_all.critical.to_numpy()[dev_all], osel["critical"]),
                                ("hospital admission", X_all[dev_all], out_all.admitted.to_numpy()[dev_all], osel["admitted"])]:
         pipe = md.build(name, prm).fit(Xf, yf)
-        contrib = np.abs(pipe[-1].get_booster().predict(xgboost.DMatrix(pipe[:-1].transform(sample)), pred_contribs=True))
+        packed = pipe[:-1].transform(sample)
+        raw = pipe[-1].get_booster().predict(xgboost.DMatrix(packed), pred_contribs=True)
+        contrib = np.abs(raw)
+        if label == "critical outcome":
+            # The standard SHAP summary plot: one dot per visit and model column, coloured by the column's value
+            columns = ["word: " + c[5:] if c.startswith("txt__") else c.split("__", 1)[1].replace("missingindicator_", "not recorded: ")
+                       for c in pipe[0].get_feature_names_out()]
+            shap.summary_plot(raw[:, :-1], features=packed.toarray(), feature_names=columns, max_display=15, show=False, plot_size=(7, 5))
+            plt.title("SHAP summary, critical-outcome model (3,000 visits from 2022)", fontsize=10)
+            plt.savefig(OUT / "shap_summary.png", dpi=150, bbox_inches="tight"); plt.close()
         per_column = contrib.reshape(-1, contrib.shape[-1]).mean(0)[:-1]                 # last entry is the bias term
         owner = []
         for col in pipe[0].get_feature_names_out():

@@ -29,6 +29,19 @@ Department public-use files, 2015-2022.
 | Most likely level | 0.460 (0.433-0.487) | 22.9% | 16.0% | 12.2% | 26.5% |
 | Cost-sensitive level (under-triage counted 2x) | 0.414 (0.388-0.439) | 13.2% | 27.9% | 12.9% | 44.4% |
 
+Model families compared for Task 1, each tuned by grid search with hospitals held out:
+
+| Model | Family | CV log loss | Test log loss | Weighted kappa |
+|---|---|---|---|---|
+| Logistic regression | linear | 0.982 | 0.934 | 0.462 |
+| Random forest | bagging | 0.985 | 0.943 | 0.424 |
+| XGBoost | boosting | 0.971 | 0.924 | 0.460 |
+| Neural network (MLP) | neural network | 0.983 | 0.937 | 0.460 |
+| Stacking (all four) | stacking | 0.966 | 0.918 | 0.478 (0.450-0.506) |
+
+Stacking is slightly best. XGBoost is the single model used for the further analyses and in the app, which runs
+tree models in the browser.
+
 **Task 2: ranking patients by outcome** (AUC, 95% CI, visits with a triage level)
 
 | Score | Critical outcome (415) | Hospital admission (1,510) |
@@ -83,6 +96,12 @@ What this shows:
   the same number of alerts.
 - **The words of the reason-for-visit names help.** The survey has no free text; using the words of the coded reasons'
   names lifts held-out critical-outcome AUC from 0.861 to 0.867 and kappa from 0.442 to 0.455.
+- **SMOTE is not needed.** For the rare levels, SMOTE inside the training folds lifts Level 1 detection from 10.6% to
+  11.6% and nearly triples the calibration error (0.009 to 0.025). Class weights find 26% of Level 1 patients but push
+  the calibration error to 0.062 and raise both under- and over-triage. The project keeps honest probabilities and
+  applies the cost of under-triage when the level is chosen.
+- **SHAP explains the models.** The attribution table and the summary plot (`docs/figures/fig_shap_summary.png`) use
+  SHAP values; age, the number of chronic conditions and arrival by ambulance lead for critical outcome.
 - **More years help.** Training on 2021 alone gives kappa 0.39; on 2015-2021, 0.41.
 - **Validation choice matters.** Random folds give a rosier picture than hospital-held-out folds (kappa 0.461 against 0.455).
 
@@ -130,7 +149,7 @@ python -m triage.data          # ~1 min  download 2015-2022 from the CDC, build 
 python -m triage.train         # ~15 min task 1: tune, select, test on 2022
 python -m triage.outcomes      # ~4 min  task 2: outcome models
 python -m triage.analysis      # ~10 min validation report
-python -m triage.experiments   # ~7 min  the ideas tested
+python -m triage.experiments   # ~35 min the ideas tested, including SMOTE
 python -m triage.figures       # figures for the paper, report and decks
 python -m triage.export_ui     # ~1 min  models for the browser app
 python -m pytest               # unit tests
@@ -138,7 +157,7 @@ node tests/ui_parity.js        # browser code must match Python
 node tests/ui_wizard.js        # the app's form and alert logic
 ```
 
-`python -m triage` runs the first seven steps in order (about 40 minutes). All randomness uses seed 42.
+`python -m triage` runs the first seven steps in order (about 70 minutes). All randomness uses seed 42.
 The app is a static page with a five-step patient wizard, a review step and a live second-look alert: serve the
 `ui/` folder with any web server (`python -m http.server --directory ui`) and open it.
 

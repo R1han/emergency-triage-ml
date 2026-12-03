@@ -157,6 +157,18 @@ def test_tree_models_keep_real_zeros():
     assert packed[0].nnz < packed.shape[1]                                       # ... while one-hot gaps stay empty
 
 
+def test_stacking_combines_models_without_seeing_held_out_labels():
+    rng = np.random.default_rng(7)
+    y = rng.integers(0, md.K, 1500)
+    noisy = lambda scale: (lambda z: np.exp(z) / np.exp(z).sum(1, keepdims=True))(np.eye(md.K)[y] * 1.5 + rng.normal(scale=scale, size=(1500, md.K)))
+    good, weak = noisy(1.0), noisy(3.0)
+    folds = train.hospital_folds(pd.DataFrame({'x': y}), y, rng.integers(0, 50, 1500))
+    oof, test = md.stack([good, weak], y, folds, [good[:20], weak[:20]])
+    assert oof.shape == (1500, md.K) and np.allclose(oof.sum(1), 1) and np.allclose(test.sum(1), 1)
+    loss = lambda p: md.probability_metrics(y, p)['log_loss']
+    assert loss(oof) <= loss(good) + 0.02 and loss(oof) < loss(weak)        # about as good as the better model
+
+
 def test_pipeline_learns_and_handles_unseen_codes():
     rng = np.random.default_rng(4)
     rows = []

@@ -8,6 +8,7 @@ reason names, and recalibration on the latest two years); the rest were not.
                area / month, and a 65-and-over-only model, against the single all-ages model
   4 Words      the words of the reason-for-visit names as extra inputs (the survey has no free text): ADOPTED
   5 Tuning     slower learning with more trees, the best settings of a wider early-stopping search
+  6 Imbalance  SMOTE and class weights for Task 1, against the cost-sensitive rule that is used
 
 The drift check also tries weighting recent years more, training on the latest three years only, and
 recalibrating on the latest two years.
@@ -17,7 +18,7 @@ Everything here is evaluated with hospitals held out; the 2022 test year enters 
 
 Run (after triage.outcomes):  python -m triage.experiments
   -> outputs/analysis/experiment_paediatric.csv, experiment_recalibration.csv, experiment_over_65.csv,
-     experiment_reason_words.csv, experiment_tuning.csv
+     experiment_reason_words.csv, experiment_tuning.csv, experiment_imbalance.csv
 """
 from __future__ import annotations
 
@@ -27,7 +28,9 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from imblearn.over_sampling import SMOTE
 from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.utils.class_weight import compute_sample_weight
 
 from . import features as ft, modeling as md, outcomes, train
 from .analysis import OUT
@@ -175,6 +178,37 @@ def main() -> None:
     tuning = pd.DataFrame(rows).round(4)
     tuning.to_csv(OUT / "experiment_tuning.csv", index=False)
     print(tuning.to_string(index=False))
+
+    # ---------------- 6 class imbalance: SMOTE and class weights against the cost-sensitive rule (Task 1)
+    # Level 1 is about 1% of visits. Three ways to respond: synthetic minority oversampling (SMOTE), class weights,
+    # or leaving the data alone and applying the cost of under-triage when the level is chosen (used).
+    # SMOTE is applied to training folds only, never to the held-out fold. Dense matrices for all variants.
+    weight, settings = chosen["under_weight"], chosen["best_params"][triage_model]
+    Xl, y = X[has_level], level[has_level]             # the triage level again (the tuning section reused y for outcomes)
+
+    def held_out(how: str) -> np.ndarray:
+        p = np.zeros((len(y), md.K))
+        for tr, te in folds:
+            pipe = md.build(triage_model, settings)
+            A, target, kw = pipe[0].fit_transform(Xl.iloc[tr]).toarray(), y[tr], {}
+            if how == "smote":
+                A, target = SMOTE(random_state=md.SEED).fit_resample(A, target)
+            if how == "weights":
+                kw = {"sample_weight": compute_sample_weight("balanced", target)}
+            p[te] = pipe[-1].fit(A, target, **kw).predict_proba(pipe[0].transform(Xl.iloc[te]).toarray())
+        return p
+
+    plain = held_out("none")
+    variants = [("no rebalancing, most likely level", plain, plain.argmax(1)),
+                (f"no rebalancing + cost-sensitive rule x{weight:g} (used)", plain, md.cost_sensitive_predict(plain, weight))]
+    for label, how in [("class weights, most likely level", "weights"), ("SMOTE, most likely level", "smote")]:
+        p = held_out(how)
+        variants.append((label, p, p.argmax(1)))
+    keep = ["weighted_kappa", "macro_f1", "recall_L1", "high_acuity_sensitivity", "undertriage", "overtriage"]
+    imbalance = pd.DataFrame([{"approach": label, **{k: md.probability_metrics(y, p)[k] for k in ("log_loss", "ece")},
+                               **{k: md.decision_metrics(y, level_)[k] for k in keep}} for label, p, level_ in variants]).round(4)
+    imbalance.to_csv(OUT / "experiment_imbalance.csv", index=False)
+    print(imbalance.to_string(index=False))
     print(f"done in {time.time() - t0:.0f}s -> {OUT}")
 
 

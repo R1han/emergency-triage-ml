@@ -76,6 +76,24 @@ def build(model: str, params: dict | None = None, numeric=None, categorical=None
     return make_pipeline(est, spec["scale"], numeric, categorical, text)
 
 
+FAMILY = {"Logistic Regression": "linear", "Random Forest": "bagging", "XGBoost": "boosting", "Neural Network (MLP)": "neural network"}
+STACK = "Stacking (all four models)"
+
+
+def stack(oof_by_model: list, y, folds, test_by_model: list) -> tuple[np.ndarray, np.ndarray]:
+    """Stacking: a logistic regression learns how to combine the base models' probabilities.
+
+    It is trained on out-of-fold probabilities, so it never sees a base model's prediction for a visit that
+    model was trained on. Its own cross-validated probabilities use the same hospital folds. Returns
+    (out-of-fold probabilities on development data, probabilities on the test set)."""
+    logs = lambda parts: np.hstack([np.log(np.clip(p, 1e-6, 1)) for p in parts])
+    Z, Z_test, y = logs(oof_by_model), logs(test_by_model), np.asarray(y)
+    oof = np.zeros((len(y), K))
+    for tr, te in folds:
+        oof[te] = LogisticRegression(max_iter=1000).fit(Z[tr], y[tr]).predict_proba(Z[te])
+    return oof, LogisticRegression(max_iter=1000).fit(Z, y).predict_proba(Z_test)
+
+
 # ------------------------------------------------------------------ decision rules
 def cost_matrix(under_weight: float) -> np.ndarray:
     """cost[true, pred] = distance in levels; under-triage (pred less urgent than true) costs `under_weight` x more."""

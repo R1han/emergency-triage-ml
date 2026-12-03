@@ -86,22 +86,28 @@ def main() -> None:
         probas[f"test__{name}"] = md.build(name, best[name]["params_dict"]).fit(X_dev, y_dev).predict_proba(X_te)
     pd.DataFrame(tuning).to_csv(OUT / "tuning.csv", index=False)
 
+    # Stacking: one more model that combines the four tuned ones. It is reported in the comparison; the model
+    # that is deployed and analysed further is still the best single model, which the browser app can run.
+    probas[f"oof__{md.STACK}"], probas[f"test__{md.STACK}"] = md.stack(
+        [probas[f"oof__{m}"] for m in md.MODELS], y_dev, folds, [probas[f"test__{m}"] for m in md.MODELS])
+
     selected = min(best, key=lambda m: best[m]["cv_log_loss"])
     under_weight, sweep = choose_under_weight(y_dev, probas[f"oof__{selected}"])
     sweep.to_csv(OUT / "cost_weight_sweep.csv", index=False)
 
     # Comparison table: cross-validated (development) and 2022 test metrics for every model
     prior = np.bincount(y_dev, minlength=md.K) / len(y_dev)
-    rows = [{"model": "Baseline (always Level 3)", "decision": "most likely level",
+    rows = [{"model": "Baseline (always Level 3)", "family": "-", "decision": "most likely level",
              **{f"test_{k}": v for k, v in {**md.probability_metrics(y_te, np.tile(prior, (len(y_te), 1))),
                                            **md.decision_metrics(y_te, np.full(len(y_te), prior.argmax()))}.items()}}]
-    for name in md.MODELS:
+    for name in [*md.MODELS, md.STACK]:
         oof, p_te = probas[f"oof__{name}"], probas[f"test__{name}"]
         rules = {"most likely level": lambda p: p.argmax(1)}
         if name == selected:
             rules[f"cost-sensitive (under-triage x{under_weight:g})"] = lambda p: md.cost_sensitive_predict(p, under_weight)
         for rule, decide in rules.items():
-            rows.append({"model": name, "decision": rule, "best_params": best[name]["params"],
+            rows.append({"model": name, "family": md.FAMILY.get(name, "stacking"), "decision": rule,
+                         "best_params": best[name]["params"] if name in best else "logistic regression on the four models' log-probabilities",
                          **{f"cv_{k}": v for k, v in {**md.probability_metrics(y_dev, oof),
                                                      **md.decision_metrics(y_dev, decide(oof))}.items()},
                          **{f"test_{k}": v for k, v in {**md.probability_metrics(y_te, p_te),
@@ -116,7 +122,7 @@ def main() -> None:
         "n_development": int(dev.sum()), "n_test": int((~dev).sum()), "features": ft.FEATURES,
         "note": "Research prototype for decision support only; not for clinical use."}, indent=2))
 
-    show = ["model", "decision", "cv_log_loss", "test_log_loss", "test_macro_f1", "test_weighted_kappa",
+    show = ["model", "family", "decision", "cv_log_loss", "test_log_loss", "test_macro_f1", "test_weighted_kappa",
             "test_undertriage", "test_overtriage", "test_recall_L1", "test_high_acuity_sensitivity"]
     print(f"\nSelected by cross-validated log loss: {selected} | under-triage weight {under_weight:g}")
     print(comparison[show].round(3).to_string(index=False))

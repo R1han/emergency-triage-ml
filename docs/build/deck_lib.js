@@ -34,7 +34,7 @@ const IMG = {
   fig_study_design: [1734, 891], fig_outcome_ranking: [2354, 836], fig_alert: [1887, 882], fig_temporal: [1912, 783],
   fig_region: [1271, 783], fig_ablation: [1749, 882], fig_confusion_matrix: [1575, 690], fig_calibration: [1950, 435],
   fig_outcome_calibration: [1260, 570], fig_decision_curve: [990, 585], fig_attribution: [990, 660],
-  fig_cost_tradeoff: [960, 570], app_assess: [1440, 1100], app_performance: [1440, 1100], app_alert: [1440, 1100], app_about: [1440, 1100],
+  fig_cost_tradeoff: [960, 570], fig_shap_summary: [1026, 754], app_assess: [1440, 1100], app_performance: [1440, 1100], app_alert: [1440, 1100], app_about: [1440, 1100],
 };
 
 function make(footerLabel) {

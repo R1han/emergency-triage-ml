@@ -1,0 +1,5 @@
+approach,log_loss,ece,weighted_kappa,macro_f1,recall_L1,high_acuity_sensitivity,undertriage,overtriage
+"no rebalancing, most likely level",0.9712,0.0092,0.455,0.3773,0.1055,0.259,0.2085,0.1873
+no rebalancing + cost-sensitive rule x2 (used),0.9712,0.0092,0.3941,0.3463,0.1055,0.4264,0.1197,0.3171
+"class weights, most likely level",1.262,0.0624,0.4404,0.3807,0.2633,0.6502,0.2621,0.2509
+"SMOTE, most likely level",0.9938,0.0253,0.4443,0.3833,0.1158,0.2435,0.2122,0.1904

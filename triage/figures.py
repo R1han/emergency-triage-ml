@@ -131,7 +131,7 @@ def main() -> None:
     FIG.mkdir(parents=True, exist_ok=True)
     for draw in (study_design, outcome_ranking, alert, temporal, region, ablation):
         draw()
-    for name in ["confusion_matrix", "calibration", "outcome_calibration", "decision_curve", "attribution", "cost_tradeoff"]:
+    for name in ["confusion_matrix", "calibration", "outcome_calibration", "decision_curve", "attribution", "cost_tradeoff", "shap_summary"]:
         shutil.copyfile(OUT / f"{name}.png", FIG / f"fig_{name}.png")           # drawn by triage.analysis
     print(f"{len(list(FIG.glob('*.png')))} figures -> {FIG}")
 

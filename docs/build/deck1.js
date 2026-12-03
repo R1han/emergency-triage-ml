@@ -124,9 +124,11 @@ const OUT = require("path").join(__dirname, "..", "Triage_Study_Problem_Objectiv
   // 10 Approach
   pres.addSection({ title: "Approach" });
   s = content("Approach", "Proposed approach",
-    "The 2015 to 2021 visits are used to build and tune the models and 2022 is kept aside as a single final test. The two tasks run on different subsets: the triage task needs a recorded level, the outcome task uses every visit. Tuning always holds out whole hospitals, and confidence intervals resample hospitals as well.");
-  fit(s, "fig_study_design", 0.5, 1.2, 6.5, 3.8, "Study design diagram: development 2015-2021, test 2022, two tasks");
+    "The 2015 to 2021 visits are used to build and tune the models and 2022 is kept aside as a single final test. The two tasks run on different subsets: the triage task needs a recorded level, the outcome task uses every visit. Tuning is by grid search and always holds out whole hospitals, and confidence intervals resample hospitals as well. The methods are grid search for tuning, a comparison of bagging, boosting and stacking, SHAP for explanation, and a comparison of class-imbalance handling (SMOTE, class weights and a cost-sensitive rule).");
+  fit(s, "fig_study_design", 0.5, 1.2, 6.5, 3.2, "Study design diagram: development 2015-2021, test 2022, two tasks");
   bullets(s, ["Build on 2015-2021, test once on 2022", "Task 1 on visits with a level; task 2 on all visits", "Hospitals held out when tuning; intervals resample hospitals"], 7.2, 1.5, 2.3, 3.2, { size: 14, gap: 10 });
+  s.addText([{ text: "Methods: ", options: { bold: true } }, { text: "grid search for tuning; bagging, boosting and stacking compared; SHAP for explanation; class-imbalance handling compared (SMOTE, class weights, cost-sensitive rule)." }],
+    { x: 0.5, y: 4.5, w: 9, h: 0.65, fontSize: 14, color: "141A3C", valign: "top", margin: 0, isTextBox: true, objectName: "methods line" });
 
   // 11 Contributions
   s = content("Approach", "Expected contributions",

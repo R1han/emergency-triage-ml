@@ -23,7 +23,7 @@ Python 3.11. Node 18+ for the browser tests and the document generators.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m triage            # whole study, about 40 minutes; downloads the CDC files on first run
+.venv/bin/python -m triage            # whole study, about 70 minutes; downloads the CDC files on first run
 ```
 
 Individual steps, in order (each reads what the previous one wrote):
@@ -41,7 +41,7 @@ Individual steps, in order (each reads what the previous one wrote):
 Checks, run all three before calling anything done:
 
 ```bash
-.venv/bin/python -m pytest          # 14 unit tests
+.venv/bin/python -m pytest          # 15 unit tests
 node tests/ui_parity.js             # browser math must equal Python on 200 real visits
 node tests/ui_wizard.js             # the app's form, step and alert logic
 ```
@@ -77,7 +77,7 @@ These are what make the results trustworthy. Changing any of them changes what t
 - **Confidence intervals resample hospitals** (`modeling.cluster_bootstrap`), not single visits.
 - **Inputs are arrival-time only.** Never add payment type, race or ethnicity, diagnoses, tests, medications
   or outcomes as inputs. `tests/test_triage.py::test_no_forbidden_inputs` guards this.
-- **No class weights.** Models give honest probabilities; the cost of under-triage is applied afterwards by
+- **No class weights and no SMOTE.** Both were tested and damage calibration. Models give honest probabilities; the cost of under-triage is applied afterwards by
   `modeling.cost_sensitive_predict`.
 - **Tree models get a sparse matrix that still stores real zeros** (age 0, pain 0). XGBoost treats empty
   cells of a sparse matrix as missing, so do not change `make_pipeline` without keeping this.
@@ -144,8 +144,16 @@ hospitals held out (the alert cut-offs and conformal sets are in `triage/analysi
 - **Not adopted, no gain:** a children-only model; age-relative vital signs; a model for patients 65 and
   over; blood-pressure-derived inputs; hospital region and month as inputs; wider hyperparameter search;
   weighting recent years more; training on the latest three years only; recalibrating on a single year;
-  age-specific alert cut-offs; conformal prediction sets (valid but too wide to be useful). An ordinal
+  age-specific alert cut-offs; conformal prediction sets (valid but too wide to be useful); SMOTE and class
+  weights for the rare triage levels (`experiment_imbalance.csv`). An ordinal
   model was tried in the first, single-year version of the project and gave no gain.
+
+## Models compared
+
+Task 1 compares a linear model, bagging (random forest), boosting (XGBoost), a neural network and a stacked
+ensemble of the four (`modeling.stack`), all tuned by grid search. Stacking is slightly best, but XGBoost is the
+model that is analysed further and exported to the app, because the app can only run tree models. If that
+changes, `export_ui.py` and `ui/triage.js` must learn to run the other models too.
 
 ## Known limits
 
